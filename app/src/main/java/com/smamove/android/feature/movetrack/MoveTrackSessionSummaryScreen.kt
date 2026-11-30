@@ -1,26 +1,48 @@
 package com.smamove.android.feature.movetrack
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.CalmGlassSurface
+import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaPrimaryButton
-import com.smamove.android.ui.components.SmaSecondaryButton
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
-import com.smamove.android.ui.theme.*
+import com.smamove.android.ui.theme.CalmShapes
+import com.smamove.android.ui.theme.CalmTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,9 +53,11 @@ fun MoveTrackSessionSummaryScreen(
     onNavigateHome: () -> Unit
 ) {
     val dateStr = SimpleDateFormat("EEEE, dd MMM yyyy", Locale.ENGLISH).format(Date())
+    val colors = MaterialTheme.colorScheme
+    val calmColors = CalmTheme.colors
 
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = colors.background,
         topBar = {
             SmaTopAppBar(
                 title = "Session Summary",
@@ -49,11 +73,9 @@ fun MoveTrackSessionSummaryScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Success Header Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = OliveSecondaryContainer)
+            // Success Header Card in CalmGlassSurface
+            CalmGlassSurface(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -62,15 +84,16 @@ fun MoveTrackSessionSummaryScreen(
                     SmaStatusChip(
                         text = "SIMULATED EVALUATION SESSION",
                         icon = Icons.Default.Science,
-                        containerColor = DeepOliveSecondary,
-                        contentColor = OnDeepOliveSecondary
+                        containerColor = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer
                     )
 
                     Text(
                         text = "Posture Guidance Preview",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = OnOliveSecondaryContainer
+                        color = colors.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
 
                     Row(
@@ -84,13 +107,13 @@ fun MoveTrackSessionSummaryScreen(
                             Icon(
                                 imageVector = Icons.Default.CalendarToday,
                                 contentDescription = null,
-                                tint = OnOliveSecondaryContainer,
+                                tint = colors.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = dateStr,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnOliveSecondaryContainer
+                                color = colors.onSurfaceVariant
                             )
                         }
 
@@ -101,13 +124,13 @@ fun MoveTrackSessionSummaryScreen(
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = OnOliveSecondaryContainer,
+                                tint = colors.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "6 mins 30 secs",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnOliveSecondaryContainer
+                                color = colors.onSurfaceVariant
                             )
                         }
                     }
@@ -119,14 +142,15 @@ fun MoveTrackSessionSummaryScreen(
                 text = "Observed Movement Indicators",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = OnWarmStone
+                color = colors.onBackground
             )
 
             // Metric 1: Posture Stability
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                shape = CalmShapes.CardSubtle,
+                color = colors.surface,
+                tonalElevation = 1.dp
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -141,19 +165,19 @@ fun MoveTrackSessionSummaryScreen(
                             text = "Posture Stability Consistency",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                         SmaStatusChip(
                             text = "Steady",
-                            containerColor = SagePrimaryFixed,
-                            contentColor = OnSagePrimaryFixed
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
                         )
                     }
 
                     Text(
                         text = "Upright head and trunk alignment maintained consistently during guided breathing cycles.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnWarmStoneVariant
+                        color = colors.onSurfaceVariant
                     )
 
                     LinearProgressIndicator(
@@ -162,24 +186,25 @@ fun MoveTrackSessionSummaryScreen(
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(CircleShape),
-                        color = SagePrimary,
-                        trackColor = SurfaceContainerHigh
+                        color = colors.primary,
+                        trackColor = colors.surfaceVariant
                     )
 
                     Text(
                         text = "88% consistency across recorded checkpoints",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OutlineColor,
+                        color = colors.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.End)
                     )
                 }
             }
 
             // Metric 2: Range of Motion
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                shape = CalmShapes.CardSubtle,
+                color = colors.surface,
+                tonalElevation = 1.dp
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -194,48 +219,31 @@ fun MoveTrackSessionSummaryScreen(
                             text = "Gentle Stretch Cycles",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                         SmaStatusChip(
                             text = "3 of 3 Completed",
-                            containerColor = OliveSecondaryContainer,
-                            contentColor = OnOliveSecondaryContainer
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
                         )
                     }
 
                     Text(
-                        text = "Slow shoulder elevation and assisted neck rotations performed without reported pain.",
+                        text = "Slow shoulder elevation and assisted neck rotations performed without reported discomfort.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnWarmStoneVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
             }
 
             // Clinical Non-Diagnostic Notice
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = SurfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = DeepOliveSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Notice: These metrics represent sample simulation data for UI evaluation. A live camera session has not run. Production movement estimation models are currently in clinical research and require regulatory clearance. No video has been captured, stored, or transmitted.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OnWarmStoneVariant,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
+            SmaInfoCallout(
+                text = "These metrics represent sample simulation data for UI evaluation. Live on-device posture estimation models are currently in clinical research. No video has been captured, stored, or transmitted.",
+                title = "Simulation Note",
+                icon = Icons.Default.Info,
+                containerColor = calmColors.softMist,
+                contentColor = colors.primary
+            )
 
             // Action
             SmaPrimaryButton(
@@ -244,8 +252,7 @@ fun MoveTrackSessionSummaryScreen(
                 onClick = onNavigateHome
             )
 
-            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
-

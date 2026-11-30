@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
@@ -43,27 +44,27 @@ fun SharedCareUpdatesScreen(
         mutableStateListOf(
             CareUpdateItem(
                 id = "1",
-                author = "Elena Vance",
+                author = "Patient",
                 role = "Patient",
                 title = "Morning Mobility Routine Completed",
                 timestamp = "Today, 08:30 AM",
-                message = "\"Felt steady during stretching. Slight shoulder stiffness improved after heat pack.\"",
+                message = "\"Completed stretching exercises. Felt steady and well supported.\"",
                 icon = Icons.Default.CheckCircle,
                 category = "Patient"
             ),
             CareUpdateItem(
                 id = "2",
-                author = "Marcus Vance",
+                author = "Caregiver",
                 role = "Caregiver",
-                title = "Virtual Telehealth Visit Confirmed",
+                title = "Telehealth Consultation Confirmed",
                 timestamp = "Yesterday, 04:15 PM",
-                message = "\"Confirmed Dr. Thorne appointment for 14 Nov 10:00 AM IST. Peak flow meter ready.\"",
+                message = "\"Confirmed clinical appointment. Equipment and monitoring ready.\"",
                 icon = Icons.Default.Event,
                 category = "Caregivers"
             ),
             CareUpdateItem(
                 id = "3",
-                author = "Dr. Aris Thorne",
+                author = "Attending Clinician",
                 role = "Clinician",
                 title = "Care Plan Review Note",
                 timestamp = "22 Oct 2026",
@@ -85,8 +86,10 @@ fun SharedCareUpdatesScreen(
         else updates.filter { it.category == selectedFilter }
     }
 
+    val colors = MaterialTheme.colorScheme
+
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = colors.background,
         topBar = {
             SmaTopAppBar(
                 title = "Shared Care Updates",
@@ -107,20 +110,19 @@ fun SharedCareUpdatesScreen(
                     text = "Care Activity Timeline",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = OnWarmStone
+                    color = colors.onBackground
                 )
                 Text(
                     text = "Chronological coordination feed of completed routines, notes, and clinician observations.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnWarmStoneVariant
+                    color = colors.onSurfaceVariant
                 )
             }
 
-            // Quick Add Note Button
-            Card(
+            // Quick Add Note Button (CalmGlassSurface)
+            CalmGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                shape = CalmShapes.CardLarge
             ) {
                 Row(
                     modifier = Modifier
@@ -137,13 +139,13 @@ fun SharedCareUpdatesScreen(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .background(SagePrimaryContainer, CircleShape),
+                                .background(colors.primaryContainer, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.EditNote,
                                 contentDescription = null,
-                                tint = OnSagePrimaryContainer
+                                tint = colors.onPrimaryContainer
                             )
                         }
                         Column {
@@ -151,12 +153,12 @@ fun SharedCareUpdatesScreen(
                                 text = "Post Care Note",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = OnWarmStone
+                                color = colors.onSurface
                             )
                             Text(
                                 text = "Share an update with your care circle",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnWarmStoneVariant
+                                color = colors.onSurfaceVariant
                             )
                         }
                     }
@@ -164,7 +166,7 @@ fun SharedCareUpdatesScreen(
                     Button(
                         onClick = { showAddNoteDialog = true },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SagePrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                     ) {
                         Text("Add Note")
                     }
@@ -183,10 +185,10 @@ fun SharedCareUpdatesScreen(
                         onClick = { selectedFilter = filter },
                         label = { Text(filter) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SagePrimary,
-                            selectedLabelColor = OnSagePrimary,
-                            containerColor = SurfaceContainerLow,
-                            labelColor = OnWarmStoneVariant
+                            selectedContainerColor = colors.primary,
+                            selectedLabelColor = colors.onPrimary,
+                            containerColor = colors.surfaceVariant,
+                            labelColor = colors.onSurfaceVariant
                         ),
                         shape = RoundedCornerShape(100.dp)
                     )
@@ -198,8 +200,9 @@ fun SharedCareUpdatesScreen(
                 filteredList.forEach { item ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                        shape = CalmShapes.CardSubtle,
+                        colors = CardDefaults.cardColors(containerColor = colors.surface),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CalmBorder)
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
@@ -218,13 +221,13 @@ fun SharedCareUpdatesScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(36.dp)
-                                            .background(OliveSecondaryContainer, CircleShape),
+                                            .background(colors.secondaryContainer, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = item.icon,
                                             contentDescription = null,
-                                            tint = OnOliveSecondaryContainer,
+                                            tint = colors.onSecondaryContainer,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -234,12 +237,12 @@ fun SharedCareUpdatesScreen(
                                             text = item.title,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = OnWarmStone
+                                            color = colors.onSurface
                                         )
                                         Text(
                                             text = "${item.author} (${item.role})",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = SagePrimary,
+                                            color = colors.primary,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -248,19 +251,19 @@ fun SharedCareUpdatesScreen(
                                 Text(
                                     text = item.timestamp,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = OutlineColor
+                                    color = colors.outline
                                 )
                             }
 
                             Surface(
-                                color = WarmStoneBackground,
+                                color = colors.surfaceVariant.copy(alpha = 0.4f),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = item.message,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = OnWarmStoneVariant,
+                                    color = colors.onSurfaceVariant,
                                     modifier = Modifier.padding(12.dp)
                                 )
                             }

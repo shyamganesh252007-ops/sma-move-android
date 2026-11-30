@@ -1,27 +1,46 @@
 package com.smamove.android.feature.movetrack
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.CalmGlassSurface
+import com.smamove.android.ui.components.SmaOutlinedButton
 import com.smamove.android.ui.components.SmaPrimaryButton
-import com.smamove.android.ui.components.SmaSecondaryButton
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
-import com.smamove.android.ui.theme.*
+import com.smamove.android.ui.theme.CalmShapes
+import com.smamove.android.ui.theme.CalmTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,8 +48,11 @@ fun MoveTrackDetailedConsentScreen(
     onContinueToPreferences: () -> Unit,
     onBack: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+    val calmColors = CalmTheme.colors
+
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = colors.background,
         topBar = {
             SmaTopAppBar(
                 title = "Informed Consent",
@@ -43,7 +65,7 @@ fun MoveTrackDetailedConsentScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 36.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header with clear category
@@ -51,29 +73,28 @@ fun MoveTrackDetailedConsentScreen(
                 SmaStatusChip(
                     text = "INFORMED CONSENT · PROTOCOL REVIEW",
                     icon = Icons.Default.Shield,
-                    containerColor = SagePrimaryFixed,
-                    contentColor = OnSagePrimaryFixed
+                    containerColor = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "Detailed Informed Consent",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = OnWarmStone
+                    color = colors.onBackground,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = "Please review this document explaining how MoveTrack uses on-device camera vision for gentle posture tracking. Your autonomy and privacy are fully protected.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnWarmStoneVariant,
+                    color = colors.onSurfaceVariant,
                     lineHeight = 20.sp
                 )
             }
 
             // Intro summary card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+            CalmGlassSurface(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier.padding(18.dp),
@@ -83,13 +104,14 @@ fun MoveTrackDetailedConsentScreen(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .background(OliveSecondaryContainer, CircleShape),
+                            .background(colors.primaryContainer, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.VerifiedUser,
                             contentDescription = null,
-                            tint = OnOliveSecondaryContainer
+                            tint = colors.primary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
@@ -98,12 +120,12 @@ fun MoveTrackDetailedConsentScreen(
                             text = "Camera & Tracking Governance",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                         Text(
                             text = "MoveTrack operates under strict patient autonomy principles. Camera participation is 100% voluntary and never required to use other parts of SMA-Move.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = OnWarmStoneVariant,
+                            color = colors.onSurfaceVariant,
                             lineHeight = 20.sp
                         )
                     }
@@ -155,12 +177,12 @@ fun MoveTrackDetailedConsentScreen(
                 onClick = onContinueToPreferences
             )
 
-            SmaSecondaryButton(
+            SmaOutlinedButton(
                 text = "Back to Overview",
                 onClick = onBack
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -172,10 +194,13 @@ private fun ConsentSectionCard(
     content: String,
     bulletPoints: List<String>
 ) {
-    Card(
+    val colors = MaterialTheme.colorScheme
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceContainerLowest)
+        shape = CalmShapes.CardSubtle,
+        color = colors.surface,
+        tonalElevation = 1.dp
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -188,28 +213,28 @@ private fun ConsentSectionCard(
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .background(SagePrimaryFixed, CircleShape),
+                        .background(colors.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = sectionNumber,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = OnSagePrimaryFixed
+                        color = colors.primary
                     )
                 }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = OnWarmStone
+                    color = colors.onSurface
                 )
             }
 
             Text(
                 text = content,
                 style = MaterialTheme.typography.bodyMedium,
-                color = OnWarmStoneVariant,
+                color = colors.onSurfaceVariant,
                 lineHeight = 20.sp
             )
 
@@ -222,13 +247,15 @@ private fun ConsentSectionCard(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = DeepOliveSecondary,
-                            modifier = Modifier.size(18.dp).padding(top = 2.dp)
+                            tint = colors.primary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .padding(top = 2.dp)
                         )
                         Text(
                             text = point,
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnWarmStoneVariant,
+                            color = colors.onSurfaceVariant,
                             lineHeight = 18.sp
                         )
                     }
@@ -237,4 +264,3 @@ private fun ConsentSectionCard(
         }
     }
 }
-

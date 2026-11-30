@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
@@ -28,16 +29,17 @@ import com.smamove.android.ui.theme.*
 fun LiveContrastPreviewScreen(
     onBack: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     var previewFontSize by remember { mutableFloatStateOf(16f) }
     var isHighContrastActive by remember { mutableStateOf(false) }
     var testChecked by remember { mutableStateOf(true) }
 
-    val textColor = if (isHighContrastActive) Color(0xFF000000) else OnWarmStone
-    val surfaceColor = if (isHighContrastActive) Color(0xFFFFFFFF) else SurfaceContainerLow
-    val primaryBtnColor = if (isHighContrastActive) Color(0xFF38450F) else SagePrimary
+    val textColor = if (isHighContrastActive) Color(0xFF000000) else colors.onSurface
+    val surfaceColor = if (isHighContrastActive) Color(0xFFFFFFFF) else colors.surface
+    val primaryBtnColor = if (isHighContrastActive) Color(0xFF38450F) else colors.primary
 
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = colors.background,
         topBar = {
             SmaTopAppBar(
                 title = "Live Text & Contrast Preview",
@@ -58,20 +60,19 @@ fun LiveContrastPreviewScreen(
                     text = "Interactive Accessibility Preview",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = OnWarmStone
+                    color = colors.onBackground
                 )
                 Text(
                     text = "Adjust text scale and contrast to evaluate legibility in real-time.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = OnWarmStoneVariant
+                    color = colors.onSurfaceVariant
                 )
             }
 
-            // Controls Card
-            Card(
+            // Controls Card with CalmGlassSurface
+            CalmGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                shape = CalmShapes.CardLarge
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -86,12 +87,12 @@ fun LiveContrastPreviewScreen(
                             text = "Text Size Scale: ${previewFontSize.toInt()} sp",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                         SmaStatusChip(
                             text = if (previewFontSize > 18f) "Enlarged" else "Standard",
-                            containerColor = SagePrimaryFixed,
-                            contentColor = OnSagePrimaryFixed
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
                         )
                     }
 
@@ -101,12 +102,12 @@ fun LiveContrastPreviewScreen(
                         valueRange = 14f..24f,
                         steps = 5,
                         colors = SliderDefaults.colors(
-                            thumbColor = SagePrimary,
-                            activeTrackColor = SagePrimary
+                            thumbColor = colors.primary,
+                            activeTrackColor = colors.primary
                         )
                     )
 
-                    HorizontalDivider(color = OutlineVariantColor.copy(alpha = 0.3f))
+                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -118,12 +119,12 @@ fun LiveContrastPreviewScreen(
                                 text = "High Contrast Mode",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = OnWarmStone
+                                color = colors.onSurface
                             )
                             Text(
                                 text = "Deep black on pure white (WCAG AAA 7.5:1+)",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OnWarmStoneVariant
+                                color = colors.onSurfaceVariant
                             )
                         }
 
@@ -131,8 +132,8 @@ fun LiveContrastPreviewScreen(
                             checked = isHighContrastActive,
                             onCheckedChange = { isHighContrastActive = it },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = OnSagePrimary,
-                                checkedTrackColor = SagePrimary
+                                checkedThumbColor = colors.onPrimary,
+                                checkedTrackColor = colors.primary
                             )
                         )
                     }
@@ -144,14 +145,14 @@ fun LiveContrastPreviewScreen(
                 text = "Live Screen Component Preview",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = OnWarmStone
+                color = colors.onBackground
             )
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = CalmShapes.CardLarge,
                 colors = CardDefaults.cardColors(containerColor = surfaceColor),
-                border = if (isHighContrastActive) androidx.compose.foundation.BorderStroke(2.dp, Color.Black) else null
+                border = if (isHighContrastActive) androidx.compose.foundation.BorderStroke(2.dp, Color.Black) else androidx.compose.foundation.BorderStroke(1.dp, CalmBorder)
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -163,7 +164,7 @@ fun LiveContrastPreviewScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Morning BiPAP & Cough Assist",
+                            text = "Daily Care Plan Preview",
                             fontSize = (previewFontSize + 2).sp,
                             fontWeight = FontWeight.Bold,
                             color = textColor
@@ -177,9 +178,9 @@ fun LiveContrastPreviewScreen(
                     }
 
                     Text(
-                        text = "15 mins duration • Verified by Dr. Sarah Jenkins",
+                        text = "15 mins duration • Prescribed Routine",
                         fontSize = (previewFontSize - 2).sp,
-                        color = if (isHighContrastActive) Color(0xFF222222) else OnWarmStoneVariant
+                        color = if (isHighContrastActive) Color(0xFF222222) else colors.onSurfaceVariant
                     )
 
                     Text(
@@ -210,7 +211,7 @@ fun LiveContrastPreviewScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = OliveSecondaryContainer
+                color = colors.secondaryContainer
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -220,12 +221,12 @@ fun LiveContrastPreviewScreen(
                     Icon(
                         imageVector = Icons.Default.Verified,
                         contentDescription = null,
-                        tint = OnOliveSecondaryContainer
+                        tint = colors.onSecondaryContainer
                     )
                     Text(
                         text = "Verified WCAG 2.1 AA Compliant: Minimum contrast ratio exceeds 4.5:1 for body copy and 3:1 for large headlines.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnOliveSecondaryContainer,
+                        color = colors.onSecondaryContainer,
                         fontWeight = FontWeight.Medium
                     )
                 }

@@ -6,7 +6,7 @@ object Routes {
     const val PATIENT_LOGIN = "patient_login"
     const val FAMILY_LOGIN = "family_login"
     const val PROFESSIONAL_LOGIN = "professional_login"
-
+    const val PATIENT_REGISTRATION = "patient_registration"
     // Patient Experience (1 - 9)
     const val PATIENT_DASHBOARD = "patient_dashboard"
     const val CARE_PLAN = "care_plan"
@@ -17,6 +17,7 @@ object Routes {
     const val WELLBEING_JOURNAL_SYMPTOM = "wellbeing_journal_symptom"
     const val CHECK_IN_CONFIRMATION = "check_in_confirmation"
     const val APPOINTMENT_DETAILS = "appointment_details"
+    const val MEDICAL_RECORDS = "medical_records"
     const val PROFILE_SETTINGS = "profile_settings"
 
     // MoveTrack & Privacy (10 - 14)
@@ -24,10 +25,16 @@ object Routes {
     const val MOVETRACK_SESSION_INFO = "movetrack_session_info"
     const val MOVETRACK_DETAILED_CONSENT = "movetrack_detailed_consent"
     const val MOVETRACK_CONSENT_OPTIONS = "movetrack_consent_options"
+    const val MOVETRACK_LIVE_TRACKING = "movetrack_live_tracking"
     const val MOVETRACK_PRIVACY_SETTINGS = "movetrack_privacy_settings"
     const val MOVETRACK_SESSION_SUMMARY = "movetrack_session_summary"
+    const val MOVETRACK_LIVE_SUMMARY = "movetrack_live_summary/{durationSeconds}"
+    fun moveTrackLiveSummary(durationSeconds: Int) = "movetrack_live_summary/$durationSeconds"
 
     // Family and Caregiver (15 - 19)
+    const val CAREGIVER_REGISTRATION = "caregiver_registration"
+    const val CAREGIVER_VERIFICATION = "caregiver_verification"
+    const val CAREGIVER_ACCEPT_INVITATION = "caregiver_accept_invitation"
     const val CAREGIVER_DASHBOARD = "caregiver_dashboard"
     const val INVITE_CAREGIVER = "invite_caregiver"
     const val REVIEW_INVITATION = "review_invitation"

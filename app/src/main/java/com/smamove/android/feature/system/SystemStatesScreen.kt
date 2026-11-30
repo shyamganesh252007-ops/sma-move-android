@@ -33,7 +33,7 @@ fun SystemStatesScreen(
     var selectedTab by remember { mutableStateOf("empty") }
 
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SmaTopAppBar(
                 title = "System States & Resilience",
@@ -53,7 +53,7 @@ fun SystemStatesScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(SurfaceContainerHigh, RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CalmShapes.Control)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -98,8 +98,8 @@ private fun RowScope.FilterTabItem(label: String, isSelected: Boolean, onClick: 
 private fun EmptyStateContent() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+        shape = CalmShapes.CardSubtle,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
@@ -111,13 +111,13 @@ private fun EmptyStateContent() {
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .background(OliveSecondaryContainer, CircleShape),
+                    .background(CalmTheme.colors.gentleBlue.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.AssignmentLate,
                     contentDescription = null,
-                    tint = OnOliveSecondaryContainer,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(36.dp)
                 )
             }
@@ -126,13 +126,13 @@ private fun EmptyStateContent() {
                 text = "No Active Care Tasks",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = OnWarmStone
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
                 text = "No prescribed care plan tasks were found for today. You can request routine updates from your clinical care coordinator.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = OnWarmStoneVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
             )
@@ -150,8 +150,8 @@ private fun EmptyStateContent() {
 private fun LoadingStateContent() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+        shape = CalmShapes.CardSubtle,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
@@ -161,7 +161,7 @@ private fun LoadingStateContent() {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             CircularProgressIndicator(
-                color = SagePrimary,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(48.dp)
             )
 
@@ -169,13 +169,13 @@ private fun LoadingStateContent() {
                 text = "Synchronizing Care Records",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = OnWarmStone
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
                 text = "Loading your encrypted local routines and check-in timeline...",
                 style = MaterialTheme.typography.bodySmall,
-                color = OnWarmStoneVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         }
@@ -186,8 +186,8 @@ private fun LoadingStateContent() {
 private fun OfflineStateContent() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+        shape = CalmShapes.CardSubtle,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
@@ -199,13 +199,13 @@ private fun OfflineStateContent() {
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .background(SurfaceContainerHigh, CircleShape),
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.CloudOff,
                     contentDescription = null,
-                    tint = OutlineColor,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -214,13 +214,13 @@ private fun OfflineStateContent() {
                 text = "Local Offline Mode Active",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = OnWarmStone
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
                 text = "No internet connection detected. You can continue checking off tasks and recording wellbeing check-ins. All changes are preserved on this device.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = OnWarmStoneVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
             )
@@ -238,7 +238,7 @@ private fun OfflineStateContent() {
 private fun DemoDisclaimerContent() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = CalmShapes.CardSubtle,
         colors = CardDefaults.cardColors(containerColor = TerracottaTertiaryFixed)
     ) {
         Column(

@@ -1,7 +1,7 @@
-
 package com.smamove.android.feature.movetrack
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,66 +24,63 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.SmaInfoCallout
+import com.smamove.android.ui.components.SmaOutlinedButton
+import com.smamove.android.ui.components.SmaPrimaryButton
+import com.smamove.android.ui.components.SmaTopAppBar
+import com.smamove.android.ui.theme.CalmShapes
+import com.smamove.android.ui.theme.CalmTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoveTrackSessionInfoScreen(
     onContinue: () -> Unit,
     onBack: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
-    val MoveTrackNavy = colors.onSurface
-    val MoveTrackTeal = colors.primary
-    val MoveTrackMuted = colors.onSurfaceVariant
-    val MoveTrackBackground = colors.background
+    val calmColors = CalmTheme.colors
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MoveTrackBackground
-    ) {
+    Scaffold(
+        containerColor = colors.background,
+        topBar = {
+            SmaTopAppBar(
+                title = "Session Orientation",
+                onBack = onBack
+            )
+        }
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 18.dp),
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            TextButton(
-                onClick = onBack,
-                contentPadding = ButtonDefaults.TextButtonContentPadding
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Go back",
-                    tint = MoveTrackNavy
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = "Back",
-                    color = MoveTrackNavy
-                )
-            }
-
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(88.dp)
+                        .size(80.dp)
                         .background(
-                            color = MoveTrackTeal.copy(alpha = 0.16f),
+                            color = colors.primaryContainer,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -92,29 +88,30 @@ fun MoveTrackSessionInfoScreen(
                     Icon(
                         imageVector = Icons.Default.CameraAlt,
                         contentDescription = null,
-                        tint = MoveTrackNavy,
-                        modifier = Modifier.size(40.dp)
+                        tint = colors.primary,
+                        modifier = Modifier.size(38.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
                     text = "Before You Begin",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MoveTrackNavy,
-                    textAlign = TextAlign.Center
+                    color = colors.onBackground,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() }
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = "Your comfort, privacy and choice come first.",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MoveTrackMuted,
+                    color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    lineHeight = 25.sp
+                    lineHeight = 24.sp
                 )
             }
 
@@ -123,11 +120,12 @@ fun MoveTrackSessionInfoScreen(
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = null,
-                        tint = MoveTrackTeal
+                        tint = colors.primary,
+                        modifier = Modifier.size(24.dp)
                     )
                 },
                 title = "You stay in control",
-                description = "Camera-based movement tracking is optional. You can decline or withdraw your consent."
+                description = "Camera-based movement tracking is completely voluntary. You can decline or withdraw consent at any time."
             )
 
             InfoCard(
@@ -135,11 +133,12 @@ fun MoveTrackSessionInfoScreen(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MoveTrackTeal
+                        tint = colors.primary,
+                        modifier = Modifier.size(24.dp)
                     )
                 },
-                title = "No diagnosis",
-                description = "This prototype is for research and demonstration. It does not diagnose SMA, assess medical severity or replace professional advice."
+                title = "No medical diagnosis",
+                description = "This prototype provides gentle posture guidance. It does not diagnose SMA, assess clinical severity, or replace professional care."
             )
 
             InfoCard(
@@ -147,67 +146,33 @@ fun MoveTrackSessionInfoScreen(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = MoveTrackTeal
+                        tint = colors.primary,
+                        modifier = Modifier.size(24.dp)
                     )
                 },
-                title = "Prototype limitations",
-                description = "Continuing to the next screen does not activate the camera or upload data. Storage and privacy safeguards must be verified before real patient use."
+                title = "100% on-device processing",
+                description = "Continuing does not activate the camera or upload video frames. Vision tracking executes in memory on your device."
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        color = MoveTrackTeal.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .padding(16.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MoveTrackNavy,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-
-                Spacer(modifier = Modifier.size(12.dp))
-
-                Text(
-                    text = "Please continue only if you understand these limitations. You can choose your preferences on the next screen.",
-                    color = MoveTrackNavy,
-                    style = MaterialTheme.typography.bodyMedium,
-                    lineHeight = 22.sp
-                )
-            }
-
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary
-                )
-            ) {
-                Text(
-                    text = "Review My Choices",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Text(
-                text = "Your participation is voluntary.",
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall,
-                color = MoveTrackMuted
+            SmaInfoCallout(
+                text = "Please continue only if you feel comfortable. You will configure your exact camera and sharing preferences on the next screen.",
+                title = "Orientation Note",
+                icon = Icons.Default.Info,
+                containerColor = calmColors.softMist,
+                contentColor = colors.primary
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            SmaPrimaryButton(
+                text = "Review My Choices",
+                onClick = onContinue
+            )
+
+            SmaOutlinedButton(
+                text = "Back",
+                onClick = onBack
+            )
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -219,52 +184,39 @@ private fun InfoCard(
     description: String
 ) {
     val colors = MaterialTheme.colorScheme
-    val MoveTrackNavy = colors.onSurface
-    val MoveTrackTeal = colors.primary
-    val MoveTrackMuted = colors.onSurfaceVariant
-    val MoveTrackCard = colors.surface
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MoveTrackCard,
-        shadowElevation = 2.dp
+        shape = CalmShapes.CardSubtle,
+        color = colors.surface,
+        tonalElevation = 1.dp
     ) {
         Row(
             modifier = Modifier.padding(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .background(
-                        color = MoveTrackTeal.copy(alpha = 0.13f),
-                        shape = RoundedCornerShape(14.dp)
-                    ),
+                    .size(40.dp)
+                    .background(colors.primaryContainer.copy(alpha = 0.6f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 icon()
             }
 
-            Spacer(modifier = Modifier.size(14.dp))
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,
-                    color = MoveTrackNavy,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
                 Text(
                     text = description,
-                    color = MoveTrackMuted,
                     style = MaterialTheme.typography.bodyMedium,
-                    lineHeight = 22.sp
+                    color = colors.onSurfaceVariant,
+                    lineHeight = 20.sp
                 )
             }
         }

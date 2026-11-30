@@ -5,19 +5,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
-import android.provider.Settings
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.Modifier
+import com.smamove.android.ui.animations.SmaMotion
+import com.smamove.android.ui.animations.rememberSmaReducedMotion
 
 /**
  * SMA-Move reusable animated card.
@@ -33,43 +25,27 @@ fun SmaAnimatedCard(
     cornerRadius: Int = 24,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val context = LocalContext.current
-
-    val animationScale = remember(context) {
-        try {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            )
-        } catch (_: Exception) {
-            1f
-        }
-    }
-
-    val reducedMotion = animationScale <= 0f
+    val reducedMotion = rememberSmaReducedMotion()
 
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
         enter = if (reducedMotion) {
-            fadeIn(
-                animationSpec = tween(durationMillis = 0)
-            )
+            fadeIn(animationSpec = androidx.compose.animation.core.snap())
         } else {
             fadeIn(
-                animationSpec = tween(
-                    durationMillis = 280,
+                animationSpec = androidx.compose.animation.core.tween(
+                    durationMillis = SmaMotion.CARD,
                     delayMillis = delayMillis,
-                    easing = FastOutSlowInEasing
+                    easing = SmaMotion.STANDARD_EASING
                 )
             ) + slideInVertically(
-                animationSpec = tween(
-                    durationMillis = 280,
+                animationSpec = androidx.compose.animation.core.tween(
+                    durationMillis = SmaMotion.CARD,
                     delayMillis = delayMillis,
-                    easing = FastOutSlowInEasing
+                    easing = SmaMotion.STANDARD_EASING
                 ),
-                initialOffsetY = { 8 }
+                initialOffsetY = { SmaMotion.CARD_OFFSET }
             )
         }
     ) {

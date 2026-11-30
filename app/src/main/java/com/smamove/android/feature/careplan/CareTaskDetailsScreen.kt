@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaSecondaryButton
 import com.smamove.android.ui.components.SmaStatusChip
@@ -31,22 +32,23 @@ fun CareTaskDetailsScreen(
     onBack: () -> Unit
 ) {
     val task = viewModel.getTask(taskId) ?: viewModel.tasks.firstOrNull()
+    val colors = MaterialTheme.colorScheme
 
     if (task == null) {
         Box(
-            modifier = Modifier.fillMaxSize().background(WarmStoneBackground),
+            modifier = Modifier.fillMaxSize().background(colors.background),
             contentAlignment = Alignment.Center
         ) {
-            Text("Task not found.")
+            Text("Task not found.", color = colors.onBackground)
         }
         return
     }
 
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = colors.background,
         topBar = {
             SmaTopAppBar(
-                title = "Care Task Protocol",
+                title = "Care Task Details",
                 onBack = onBack
             )
         }
@@ -68,25 +70,24 @@ fun CareTaskDetailsScreen(
                 SmaStatusChip(
                     text = task.category,
                     icon = Icons.Default.Air,
-                    containerColor = OliveSecondaryContainer,
-                    contentColor = OnOliveSecondaryContainer
+                    containerColor = colors.secondaryContainer,
+                    contentColor = colors.onSecondaryContainer
                 )
 
                 if (task.isCompleted) {
                     SmaStatusChip(
                         text = "Completed Today",
                         icon = Icons.Default.Check,
-                        containerColor = SagePrimaryContainer,
-                        contentColor = OnSagePrimaryContainer
+                        containerColor = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer
                     )
                 }
             }
 
-            // Task Title Card
-            Card(
+            // Task Title Card (CalmGlassSurface)
+            CalmGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                shape = CalmShapes.CardLarge
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -96,15 +97,15 @@ fun CareTaskDetailsScreen(
                         text = task.title,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = OnWarmStone
+                        color = colors.onSurface
                     )
                     Text(
                         text = task.description,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = OnWarmStoneVariant,
+                        color = colors.onSurfaceVariant,
                         lineHeight = 22.sp
                     )
-                    HorizontalDivider(color = OutlineVariantColor.copy(alpha = 0.4f))
+                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -117,13 +118,13 @@ fun CareTaskDetailsScreen(
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = SagePrimary,
+                                tint = colors.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = task.duration,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OnWarmStoneVariant
+                                color = colors.onSurfaceVariant
                             )
                         }
                         Row(
@@ -133,13 +134,13 @@ fun CareTaskDetailsScreen(
                             Icon(
                                 imageVector = Icons.Default.VerifiedUser,
                                 contentDescription = null,
-                                tint = SagePrimary,
+                                tint = colors.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = task.verifiedBy,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OnWarmStoneVariant
+                                color = colors.onSurfaceVariant
                             )
                         }
                     }
@@ -149,8 +150,8 @@ fun CareTaskDetailsScreen(
             // Clinician Demonstration Section Placeholder
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainer)
+                shape = CalmShapes.CardLarge,
+                colors = CardDefaults.cardColors(containerColor = colors.surface)
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -163,13 +164,13 @@ fun CareTaskDetailsScreen(
                         Icon(
                             imageVector = Icons.Default.OndemandVideo,
                             contentDescription = null,
-                            tint = SagePrimary
+                            tint = colors.primary
                         )
                         Text(
                             text = "Clinician Demonstration",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                     }
 
@@ -177,7 +178,7 @@ fun CareTaskDetailsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp)
-                            .background(SurfaceContainerHigh, RoundedCornerShape(14.dp)),
+                            .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
@@ -187,52 +188,52 @@ fun CareTaskDetailsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(52.dp)
-                                    .background(SagePrimary, CircleShape),
+                                    .background(colors.primary, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Play demonstration video",
-                                    tint = OnSagePrimary,
+                                    tint = colors.onPrimary,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
                             Text(
-                                text = "Video Guide: ${task.verifiedBy}",
+                                text = "Task Guide: ${task.title}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = OnWarmStone
+                                color = colors.onSurface
                             )
                             Text(
-                                text = "Standard safety procedure demonstration (3:45 mins)",
+                                text = "Standard safety procedure walkthrough",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = OutlineColor
+                                color = colors.outline
                             )
                         }
                     }
                 }
             }
 
-            // Step-by-Step Protocol
+            // Step-by-Step Instructions
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Step-by-Step Protocol",
+                    text = "Step-by-Step Instructions",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = OnWarmStone
+                    color = colors.onBackground
                 )
 
                 if (task.steps.isEmpty()) {
                     Text(
-                        text = "Follow the standard procedure instructed by your physiotherapist.",
+                        text = "Follow the routine guidance provided by your healthcare professional.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = OnWarmStoneVariant
+                        color = colors.onSurfaceVariant
                     )
                 } else {
                     task.steps.forEach { step ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                            shape = CalmShapes.CardSubtle,
+                            colors = CardDefaults.cardColors(containerColor = colors.surface)
                         ) {
                             Row(
                                 modifier = Modifier.padding(16.dp),
@@ -242,12 +243,12 @@ fun CareTaskDetailsScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .background(SagePrimary, CircleShape),
+                                        .background(colors.primary, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "${step.stepNumber}",
-                                        color = OnSagePrimary,
+                                        color = colors.onPrimary,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -261,12 +262,12 @@ fun CareTaskDetailsScreen(
                                         text = step.title,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = OnWarmStone
+                                        color = colors.onSurface
                                     )
                                     Text(
                                         text = step.instruction,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = OnWarmStoneVariant,
+                                        color = colors.onSurfaceVariant,
                                         lineHeight = 20.sp
                                     )
                                 }
@@ -280,7 +281,7 @@ fun CareTaskDetailsScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = SurfaceContainerHigh
+                color = colors.surfaceVariant.copy(alpha = 0.6f)
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -290,13 +291,13 @@ fun CareTaskDetailsScreen(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = DeepOliveSecondary,
+                        tint = colors.primary,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Do not force range of motion or increase pressures beyond your prescribed clinical threshold. Discontinue immediately if dizzy or experiencing respiratory distress.",
+                        text = "Always proceed at your own comfortable pace. If you experience discomfort or fatigue, pause and consult your care circle or clinician.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnWarmStoneVariant,
+                        color = colors.onSurfaceVariant,
                         lineHeight = 18.sp
                     )
                 }

@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -27,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -37,11 +41,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.core.accessibility.AccessibilityAnnouncer
+import com.smamove.android.core.accessibility.SmaPatientTabSwipeHint
+import com.smamove.android.core.accessibility.smaPatientTabSwipeGesture
+import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaBottomNavigationBar
+import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaNavDestination
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
 import com.smamove.android.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +63,13 @@ fun CarePlanScreen(
     onNavigateJournal: () -> Unit = {},
     onNavigateProfile: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val calmColors = CalmTheme.colors
+    val accessibilityState = LocalSmaAccessibility.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
     val tasks = viewModel.tasks
     val completedCount by remember {
         derivedStateOf { viewModel.completedCount }
@@ -72,8 +89,18 @@ fun CarePlanScreen(
         else tasks.filter { it.category.contains(selectedFilter, ignoreCase = true) }
     }
 
+    val onTabNavigate: (SmaNavDestination) -> Unit = { dest ->
+        when (dest) {
+            SmaNavDestination.HOME -> onNavigateHome()
+            SmaNavDestination.CARE_PLAN -> Unit
+            SmaNavDestination.WELLBEING -> onNavigateJournal()
+            SmaNavDestination.PROFILE -> onNavigateProfile()
+        }
+    }
+
     Scaffold(
-        containerColor = WarmStoneBackground,
+        containerColor = colors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             SmaTopAppBar(
                 title = "Daily Care Plan",
@@ -83,211 +110,265 @@ fun CarePlanScreen(
         bottomBar = {
             SmaBottomNavigationBar(
                 currentDestination = SmaNavDestination.CARE_PLAN,
-                onNavigate = { dest ->
-                    when (dest) {
-                        SmaNavDestination.HOME -> onNavigateHome()
-                        SmaNavDestination.CARE_PLAN -> {}
-                        SmaNavDestination.WELLBEING -> onNavigateJournal()
-                        SmaNavDestination.PROFILE -> onNavigateProfile()
-                    }
-                }
+                onNavigate = onTabNavigate
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .smaPatientTabSwipeGesture(
+                    currentDestination = SmaNavDestination.CARE_PLAN,
+                    accessibilityState = accessibilityState,
+                    onNavigate = onTabNavigate
+                )
         ) {
-            // Context header
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                SmaPatientTabSwipeHint(
+                    currentDestination = SmaNavDestination.CARE_PLAN,
+                    onNavigate = onTabNavigate
+                )
+
+                // Context header
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "TODAY'S REGIMEN",
-                        color = SagePrimary,
+                        text = "TODAY'S SCHEDULE",
+                        color = colors.primary,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
-                    SmaStatusChip(
-                        text = "Demo Protocol",
-                        icon = Icons.Default.Info,
-                        containerColor = SurfaceContainerHigh,
-                        contentColor = OnWarmStoneVariant
+                    Text(
+                        text = "Today's Care Plan",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = if (tasks.isEmpty()) {
+                            "Your care tasks will appear here when added to your care plan."
+                        } else {
+                            "Check off tasks as completed or tap instructions to view details."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
                     )
                 }
-                Text(
-                    text = "Personalized Care Protocol",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = OnWarmStone
-                )
-                Text(
-                    text = "Prescribed clinical maintenance routines. Check off tasks as completed or tap instructions. Always follow your prescribing pulmonologist's individualized guidance.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = OnWarmStoneVariant
-                )
-            }
 
-            // Progress Banner
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SagePrimaryContainer)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                // Progress Banner in CalmGlassSurface
+                CalmGlassSurface(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Daily Progress",
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (tasks.isEmpty()) "No tasks scheduled" else "$completedCount of ${tasks.size} done",
+                                color = colors.primary,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (tasks.isNotEmpty()) {
+                            LinearProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(CircleShape),
+                                color = colors.primary,
+                                trackColor = colors.primary.copy(alpha = 0.2f)
+                            )
+                        }
+
                         Text(
-                            text = "Daily Progress",
-                            color = OnSagePrimaryContainer,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "$completedCount of ${tasks.size} done",
-                            color = OnSagePrimaryContainer,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            text = if (tasks.isEmpty()) {
+                                "Your care tasks will appear here when added to your care plan."
+                            } else {
+                                viewModel.getEncouragingMessage()
+                            },
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
+                }
 
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
+                // Category Filter Chips
+                if (tasks.isNotEmpty()) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(CircleShape),
-                        color = OnSagePrimaryContainer,
-                        trackColor = SagePrimary.copy(alpha = 0.4f)
-                    )
-
-                    Text(
-                        text = "Maintaining consistent respiratory care and gentle position changes preserves comfort and pulmonary health.",
-                        color = OnSagePrimaryContainer.copy(alpha = 0.9f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            // Category Filter Chips (Horizontal Scrollable Row with Zero Excessive Spacing)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                categories.forEach { category ->
-                    val isSelected = selectedFilter == category
-                    val chipContainerColor by animateColorAsState(
-                        targetValue = if (isSelected) SagePrimary else SurfaceContainerLow,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "ChipBg"
-                    )
-                    val chipLabelColor by animateColorAsState(
-                        targetValue = if (isSelected) OnSagePrimary else OnWarmStoneVariant,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "ChipLabel"
-                    )
-
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedFilter = category },
-                        label = { Text(category) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = chipContainerColor,
-                            selectedLabelColor = chipLabelColor,
-                            containerColor = chipContainerColor,
-                            labelColor = chipLabelColor
-                        ),
-                        shape = RoundedCornerShape(100.dp),
-                        modifier = Modifier.heightIn(min = 40.dp)
-                    )
-                }
-            }
-
-            // Task List Section (Tight, cohesive vertical arrangement)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Prescribed Tasks (${filteredTasks.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = OnWarmStone
-                    )
-                    if (selectedFilter != "All") {
-                        Text(
-                            text = "Filtered by $selectedFilter",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = OutlineColor
-                        )
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        categories.forEach { category ->
+                            val isSelected = selectedFilter == category
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { selectedFilter = category },
+                                label = { Text(category) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.primaryContainer,
+                                    selectedLabelColor = colors.onPrimaryContainer,
+                                    containerColor = colors.surface,
+                                    labelColor = colors.onSurfaceVariant
+                                ),
+                                shape = CalmShapes.Control,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
                     }
                 }
 
-                if (filteredTasks.isEmpty()) {
-                    Card(
+                // Task List Section
+                if (tasks.isEmpty()) {
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                        shape = CalmShapes.CardLarge,
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.FilterListOff,
+                                imageVector = Icons.Default.EventNote,
                                 contentDescription = null,
-                                tint = OutlineColor,
-                                modifier = Modifier.size(36.dp)
+                                tint = colors.primary,
+                                modifier = Modifier.size(40.dp)
                             )
                             Text(
-                                text = "No tasks under '$selectedFilter'",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "No care tasks scheduled today.",
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = OnWarmStone
+                                color = colors.onSurface,
+                                textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Select 'All' to view your complete daily care protocol.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OnWarmStoneVariant,
+                                text = "Your care tasks will appear here when added to your care plan.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
                         }
                     }
                 } else {
-                    filteredTasks.forEach { task ->
-                        CareTaskCard(
-                            task = task,
-                            onToggle = { viewModel.toggleTask(task.id) },
-                            onOpenDetails = { onOpenTaskDetails(task.id) }
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Care Tasks (${filteredTasks.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            if (selectedFilter != "All") {
+                                Text(
+                                    text = "Filtered by $selectedFilter",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.outline
+                                )
+                            }
+                        }
+
+                        if (filteredTasks.isEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = CalmShapes.CardSubtle,
+                                color = colors.surface,
+                                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FilterListOff,
+                                        contentDescription = null,
+                                        tint = colors.outline,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Text(
+                                        text = "No tasks under '$selectedFilter'",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onSurface
+                                    )
+                                    Text(
+                                        text = "Clear the category filter to view all scheduled care tasks.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        } else {
+                            filteredTasks.forEach { task ->
+                                CareTaskCard(
+                                    task = task,
+                                    onToggle = {
+                                        val willBeCompleted = !task.isCompleted
+                                        viewModel.toggleTask(task.id)
+                                        AccessibilityAnnouncer.announceTaskToggled(context, task.title, willBeCompleted)
+
+                                        if (willBeCompleted) {
+                                            coroutineScope.launch {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                val result = snackbarHostState.showSnackbar(
+                                                    message = "Completed: ${task.title}",
+                                                    actionLabel = "Undo",
+                                                    duration = SnackbarDuration.Short
+                                                )
+                                                if (result == SnackbarResult.ActionPerformed) {
+                                                    viewModel.toggleTask(task.id)
+                                                    AccessibilityAnnouncer.announceTaskToggled(context, task.title, false)
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onOpenDetails = { onOpenTaskDetails(task.id) }
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            // Bottom clearance so task cards are never clipped by the bottom navigation bar
-            Spacer(Modifier.height(48.dp))
+                // Bottom clearance for floating bottom navigation bar
+                Spacer(Modifier.height(96.dp))
+            }
         }
     }
 }
@@ -298,13 +379,14 @@ private fun CareTaskCard(
     onToggle: () -> Unit,
     onOpenDetails: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val cardContainerColor by animateColorAsState(
-        targetValue = if (task.isCompleted) SurfaceContainer else SurfaceContainerLow,
+        targetValue = if (task.isCompleted) colors.surfaceVariant.copy(alpha = 0.45f) else colors.surface,
         animationSpec = tween(durationMillis = 200),
         label = "TaskCardBg"
     )
     val checkContainerColor by animateColorAsState(
-        targetValue = if (task.isCompleted) OliveSecondaryContainer else WarmStoneBackground,
+        targetValue = if (task.isCompleted) colors.primaryContainer else colors.surfaceVariant,
         animationSpec = tween(durationMillis = 200),
         label = "TaskCheckBg"
     )
@@ -319,10 +401,12 @@ private fun CareTaskCard(
         label = "CheckScale"
     )
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = cardContainerColor)
+        shape = CalmShapes.CardSubtle,
+        color = cardContainerColor,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = if (task.isCompleted) 0.3f else 0.6f)),
+        tonalElevation = if (task.isCompleted) 0.dp else 1.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -339,13 +423,13 @@ private fun CareTaskCard(
                 ) {
                     SmaStatusChip(
                         text = task.category,
-                        containerColor = if (task.isCompleted) SurfaceContainerHigh else SagePrimaryFixed,
-                        contentColor = if (task.isCompleted) OnWarmStoneVariant else OnSagePrimaryFixed
+                        containerColor = if (task.isCompleted) colors.surfaceVariant else colors.primaryContainer,
+                        contentColor = if (task.isCompleted) colors.onSurfaceVariant else colors.onPrimaryContainer
                     )
                     Text(
                         text = task.scheduledTime,
                         style = MaterialTheme.typography.bodySmall,
-                        color = OutlineColor
+                        color = colors.outline
                     )
                 }
 
@@ -357,8 +441,8 @@ private fun CareTaskCard(
                         SmaStatusChip(
                             text = "Done",
                             icon = Icons.Default.Check,
-                            containerColor = OliveSecondaryContainer,
-                            contentColor = OnOliveSecondaryContainer
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
                         )
                     }
 
@@ -377,14 +461,15 @@ private fun CareTaskCard(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(checkContainerColor),
+                                .background(checkContainerColor)
+                                .border(1.dp, if (task.isCompleted) colors.primary else colors.outlineVariant, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             if (checkmarkAlpha > 0.01f) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    tint = OnOliveSecondaryContainer,
+                                    tint = colors.onPrimaryContainer,
                                     modifier = Modifier
                                         .size(20.dp)
                                         .graphicsLayer {
@@ -403,21 +488,21 @@ private fun CareTaskCard(
                 text = task.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (task.isCompleted) OnWarmStoneVariant else OnWarmStone,
+                color = if (task.isCompleted) colors.onSurfaceVariant else colors.onSurface,
                 textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
             )
 
             Text(
                 text = task.description,
                 style = MaterialTheme.typography.bodyMedium,
-                color = OnWarmStoneVariant
+                color = colors.onSurfaceVariant
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(CalmShapes.Control)
                     .clickable(role = Role.Button, onClick = onOpenDetails)
                     .padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -430,19 +515,19 @@ private fun CareTaskCard(
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = SagePrimary,
+                        tint = colors.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = task.duration,
                         style = MaterialTheme.typography.labelSmall,
-                        color = SagePrimary,
+                        color = colors.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "• ${task.verifiedBy}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = OutlineColor
+                        color = colors.outline
                     )
                 }
 
@@ -453,13 +538,13 @@ private fun CareTaskCard(
                     Text(
                         text = "Instructions",
                         style = MaterialTheme.typography.labelSmall,
-                        color = SagePrimary,
+                        color = colors.primary,
                         fontWeight = FontWeight.Bold
                     )
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = SagePrimary,
+                        tint = colors.primary,
                         modifier = Modifier.size(16.dp)
                     )
                 }

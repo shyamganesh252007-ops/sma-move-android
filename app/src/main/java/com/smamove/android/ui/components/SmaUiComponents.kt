@@ -1,34 +1,42 @@
-
 package com.smamove.android.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import com.smamove.android.ui.animations.SmaMotion
+import com.smamove.android.ui.animations.rememberSmaReducedMotion
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,7 +56,7 @@ fun SmaTopAppBar(
     onOpenProfile: (() -> Unit)? = null
 ) {
     Surface(
-        color = WarmStoneBackground,
+        color = MaterialTheme.colorScheme.background,
         tonalElevation = 2.dp,
         shadowElevation = 1.dp
     ) {
@@ -62,9 +70,10 @@ fun SmaTopAppBar(
                         MaterialTheme.typography.titleLarge
                     },
                     fontWeight = FontWeight.Bold,
-                    color = OnWarmStone,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
                 )
             },
             navigationIcon = {
@@ -73,6 +82,7 @@ fun SmaTopAppBar(
                         onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
+                            .focusable()
                             .semantics {
                                 contentDescription = "Go back"
                                 role = Role.Button
@@ -81,50 +91,89 @@ fun SmaTopAppBar(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null,
-                            tint = OnWarmStone
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             },
             actions = {
+                val appearance = LocalSmaThemeActions.current
+                IconButton(
+                    onClick = appearance.toggle,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .focusable()
+                        .semantics {
+                            contentDescription = if (appearance.isDark) "Switch to light appearance" else "Switch to dark appearance"
+                            role = Role.Button
+                        }
+                ) {
+                    Icon(
+                        imageVector = if (appearance.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 if (onOpenAccessibility != null) {
                     IconButton(
-                        onClick = onOpenAccessibility
+                        onClick = onOpenAccessibility,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .focusable()
+                            .semantics {
+                                contentDescription = "Open accessibility settings"
+                                role = Role.Button
+                            }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Accessibility,
-                            contentDescription = "Accessibility settings",
-                            tint = OnWarmStoneVariant
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
                 if (onOpenPrivacy != null) {
                     IconButton(
-                        onClick = onOpenPrivacy
+                        onClick = onOpenPrivacy,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .focusable()
+                            .semantics {
+                                contentDescription = "Open privacy and consent centre"
+                                role = Role.Button
+                            }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Security,
-                            contentDescription = "Privacy centre",
-                            tint = OnWarmStoneVariant
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
                 if (onOpenProfile != null) {
                     IconButton(
-                        onClick = onOpenProfile
+                        onClick = onOpenProfile,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .focusable()
+                            .semantics {
+                                contentDescription = "Open profile and settings"
+                                role = Role.Button
+                            }
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
-                                .background(SagePrimary, CircleShape),
+                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = null,
-                                tint = OnSagePrimary,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -132,8 +181,8 @@ fun SmaTopAppBar(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = WarmStoneBackground,
-                titleContentColor = OnWarmStone
+                containerColor = MaterialTheme.colorScheme.background,
+                titleContentColor = MaterialTheme.colorScheme.onSurface
             )
         )
     }
@@ -151,7 +200,7 @@ enum class SmaNavDestination {
 }
 
 // ============================================================
-// LIQUID GLASS BOTTOM NAVIGATION
+// FLOATING LIQUID PATIENT NAVIGATION
 // ============================================================
 
 @Composable
@@ -159,333 +208,175 @@ fun SmaBottomNavigationBar(
     currentDestination: SmaNavDestination,
     onNavigate: (SmaNavDestination) -> Unit
 ) {
+    val accessibility = LocalSmaAccessibility.current
+    val isReducedMotion = rememberSmaReducedMotion()
+    val calmColors = CalmTheme.colors
+
     val destinations = listOf(
-        Triple(
-            SmaNavDestination.HOME,
-            Icons.Default.Home,
-            "Home"
-        ),
-        Triple(
-            SmaNavDestination.CARE_PLAN,
-            Icons.Default.Assignment,
-            "Care Plan"
-        ),
-        Triple(
-            SmaNavDestination.WELLBEING,
-            Icons.Default.Favorite,
-            "Wellbeing"
-        ),
-        Triple(
-            SmaNavDestination.PROFILE,
-            Icons.Default.AccountCircle,
-            "Profile"
-        )
+        Triple(SmaNavDestination.HOME, Icons.Default.Home, "Home"),
+        Triple(SmaNavDestination.CARE_PLAN, Icons.AutoMirrored.Filled.Assignment, "Care plan"),
+        Triple(SmaNavDestination.WELLBEING, Icons.Default.Favorite, "Wellbeing"),
+        Triple(SmaNavDestination.PROFILE, Icons.Default.AccountCircle, "Profile")
     )
 
-    val selectedIndex = destinations.indexOfFirst {
-        it.first == currentDestination
-    }.coerceAtLeast(0)
-
-    var dragProgress by remember {
-        mutableFloatStateOf(selectedIndex.toFloat())
-    }
-
-    var isDragging by remember {
-        mutableStateOf(false)
-    }
-
-    LaunchedEffect(selectedIndex) {
-        if (!isDragging) {
-            dragProgress = selectedIndex.toFloat()
-        }
-    }
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = if (isDragging) {
-            dragProgress
-        } else {
-            selectedIndex.toFloat()
-        },
-        animationSpec = tween(
-            durationMillis = 450,
-            easing = FastOutSlowInEasing
-        ),
-        label = "LiquidGlassMovement"
-    )
+    val selectedIndex = destinations.indexOfFirst { it.first == currentDestination }.coerceAtLeast(0)
+    val barHeight = if (accessibility.generousTouchTargets) 84.dp else 74.dp
 
     Surface(
-        color = WarmStoneBackground,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .height(barHeight),
+        shape = CalmShapes.Navigation,
+        color = if (accessibility.highContrast) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            calmColors.glassFill
+        },
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = if (accessibility.highContrast) 2.dp else 8.dp,
+        tonalElevation = 2.dp,
+        border = BorderStroke(
+            width = if (accessibility.highContrast) 2.dp else 1.dp,
+            color = if (accessibility.highContrast) {
+                MaterialTheme.colorScheme.outline
+            } else {
+                calmColors.glassBorder
+            }
+        )
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(
-                    horizontal = 12.dp,
-                    vertical = 8.dp
-                )
-                .height(76.dp)
-                .clip(RoundedCornerShape(32.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFFEAF3F1),
-                            Color(0xFFDCEAE8),
-                            Color(0xFFE8F0EE)
-                        )
+                .fillMaxSize()
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        ) {
+            val totalWidth = maxWidth
+            val itemWidth = totalWidth / 4
+
+            // Floating Liquid Selection Capsule Indicator
+            val targetOffset = itemWidth * selectedIndex
+            val animatedOffset by animateDpAsState(
+                targetValue = targetOffset,
+                animationSpec = if (isReducedMotion) {
+                    snap()
+                } else {
+                    tween(
+                        durationMillis = SmaMotion.STANDARD,
+                        easing = SmaMotion.STANDARD_EASING
                     )
-                )
-                .border(
-                    width = 1.dp,
-                    color = Color(0xFFD0E1DE),
-                    shape = RoundedCornerShape(32.dp)
-                )
-                .padding(horizontal = 4.dp)
-                .pointerInput( selectedIndex) {
-                    detectDragGestures(
-                        onDragStart = {
-                            isDragging = true
-                            dragProgress = selectedIndex.toFloat()
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
+                },
+                label = "FloatingLiquidIndicator"
+            )
 
-                            val tabWidthPx =
-                                size.width.toFloat() / destinations.size
-
-                            dragProgress = (
-                                    dragProgress +
-                                            dragAmount.x / tabWidthPx
-                                    ).coerceIn(
-                                    0f,
-                                    (destinations.size - 1).toFloat()
-                                )
-                        },
-                        onDragEnd = {
-                            val targetIndex =
-                                dragProgress
-                                    .toInt()
-                                    .let { lower ->
-                                        val fraction =
-                                            dragProgress - lower
-
-                                        if (fraction >= 0.5f) {
-                                            lower + 1
-                                        } else {
-                                            lower
-                                        }
-                                    }
-                                    .coerceIn(
-                                        0,
-                                        destinations.lastIndex
-                                    )
-
-                            isDragging = false
-                            dragProgress = targetIndex.toFloat()
-
-                            onNavigate(
-                                destinations[targetIndex].first
-                            )
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                            dragProgress = selectedIndex.toFloat()
+            // Liquid selection capsule backdrop
+            Box(
+                modifier = Modifier
+                    .offset(x = animatedOffset)
+                    .width(itemWidth)
+                    .fillMaxHeight()
+                    .clip(CalmShapes.Selection)
+                    .background(
+                        if (accessibility.highContrast) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f)
                         }
                     )
-                }
-        ) {
-            val tabWidth = maxWidth / destinations.size
-            val density = LocalDensity.current
+                    .border(
+                        width = if (accessibility.highContrast) 2.dp else 1.dp,
+                        color = if (accessibility.highContrast) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            calmColors.deepOcean.copy(alpha = 0.20f)
+                        },
+                        shape = CalmShapes.Selection
+                    )
+            )
 
-            val lensOffset = tabWidth * animatedProgress
-
-            // ------------------------------------------------
-            // NAVIGATION ITEMS
-            // ------------------------------------------------
-
+            // Destination Items Row
             Row(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                destinations.forEachIndexed {
-                        index, destination ->
-
-                    val distance = kotlin.math.abs(
-                        animatedProgress - index
-                    )
-
-                    val proximity = (
-                            1f - distance
-                            ).coerceIn(0f, 1f)
-
-                    val scale = 1f + (0.28f * proximity)
+                destinations.forEach { destination ->
+                    val isSelected = destination.first == currentDestination
 
                     val iconScale by animateFloatAsState(
-                        targetValue = scale,
-                        animationSpec = tween(
-                            durationMillis = 100,
-                            easing = FastOutSlowInEasing
-                        ),
-                        label = "NavigationZoom$index"
+                        targetValue = if (isSelected) 1.08f else 1f,
+                        animationSpec = if (isReducedMotion) {
+                            snap()
+                        } else {
+                            tween(
+                                durationMillis = SmaMotion.FAST,
+                                easing = SmaMotion.STANDARD_EASING
+                            )
+                        },
+                        label = "TabIconScale"
                     )
 
-                    SmaNavItem(
-                        modifier = Modifier.weight(1f),
-                        icon = destination.second,
-                        label = destination.third,
-                        isSelected = index == selectedIndex,
-                        scale = iconScale,
-                        onClick = {
-                            isDragging = false
-                            onNavigate(destination.first)
-                        }
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = if (isReducedMotion) {
+                            snap()
+                        } else {
+                            tween(durationMillis = SmaMotion.FAST)
+                        },
+                        label = "TabContentColor"
                     )
-                }
-            }
 
-            // ------------------------------------------------
-            // MOVING GLASS LENS
-            // ------------------------------------------------
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = lensOffset + 4.dp)
-                    .width(tabWidth - 8.dp)
-                    .height(64.dp)
-                    .graphicsLayer {
-                        clip = true
-                        shape = RoundedCornerShape(25.dp)
-                        shadowElevation = 9.dp.toPx()
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CalmShapes.Selection)
+                            .focusable()
+                            .clickable(
+                                role = Role.Tab,
+                                onClick = {
+                                    if (!isSelected) {
+                                        onNavigate(destination.first)
+                                    }
+                                }
+                            )
+                            .semantics {
+                                contentDescription = "${destination.third} tab"
+                                this.role = Role.Tab
+                                this.selected = isSelected
+                                stateDescription = if (isSelected) "Selected" else "Not selected"
+                            }
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = destination.second,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = destination.third,
+                            color = contentColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xCCFFFFFF),
-                                Color(0x99D9E8E8),
-                                Color(0x66B8D9DB),
-                                Color(0xCCFFFFFF)
-                            )
-                        ),
-                        shape = RoundedCornerShape(25.dp)
-                    )
-                    .border(
-                        width = 1.4.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFE5FFFF),
-                                Color(0xFF74DCEB),
-                                Color(0xFF8B9EFF),
-                                Color(0xAAFFFFFF),
-                                Color(0xFFB4F2E9)
-                            )
-                        ),
-                        shape = RoundedCornerShape(25.dp)
-                    )
-            ) {
-                // Glass reflection.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(0.72f)
-                        .height(2.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.White,
-                                    Color.Transparent
-                                )
-                            ),
-                            CircleShape
-                        )
-                )
-
-                // Subtle lower reflection.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(0.55f)
-                        .height(2.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color(0xFF9BDDEB),
-                                    Color.Transparent
-                                )
-                            ),
-                            CircleShape
-                        )
-                )
+                }
             }
         }
-    }
-}
-
-// ============================================================
-// INDIVIDUAL NAVIGATION ITEM
-// ============================================================
-
-@Composable
-private fun SmaNavItem(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    label: String,
-    isSelected: Boolean,
-    scale: Float,
-    onClick: () -> Unit
-) {
-    val iconColor = Color(0xFF426B78)
-    val labelColor = Color(0xFF365965)
-
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable(
-                role = Role.Tab,
-                onClick = onClick
-            )
-            .semantics {
-                contentDescription = "$label navigation tab"
-                role = Role.Tab
-            }
-            .padding(
-                horizontal = 1.dp,
-                vertical = 4.dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = label,
-            color = labelColor,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isSelected) {
-                FontWeight.Bold
-            } else {
-                FontWeight.Medium
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -497,29 +388,53 @@ private fun SmaNavItem(
 fun SmaStatusChip(
     text: String,
     icon: ImageVector? = null,
-    containerColor: Color = OliveSecondaryContainer,
-    contentColor: Color = OnOliveSecondaryContainer
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
+    val accessibility = LocalSmaAccessibility.current
+    val minHeight = if (onClick != null) 48.dp else 30.dp
+
+    val baseModifier = modifier
+        .heightIn(min = minHeight)
+        .background(
+            containerColor,
+            RoundedCornerShape(100.dp)
+        )
+        .then(
+            if (accessibility.highContrast) {
+                Modifier.border(1.5.dp, contentColor, RoundedCornerShape(100.dp))
+            } else {
+                Modifier.border(0.5.dp, contentColor.copy(alpha = 0.15f), RoundedCornerShape(100.dp))
+            }
+        )
+
+    val interactiveModifier = if (onClick != null) {
+        baseModifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .focusable()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                this.role = Role.Button
+                contentDescription = text
+            }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    } else {
+        baseModifier.padding(horizontal = 12.dp, vertical = 6.dp)
+    }
+
     Row(
-        modifier = Modifier
-            .heightIn(min = 28.dp)
-            .background(
-                containerColor,
-                RoundedCornerShape(100.dp)
-            )
-            .padding(
-                horizontal = 10.dp,
-                vertical = 4.dp
-            ),
+        modifier = interactiveModifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
 
@@ -529,6 +444,79 @@ fun SmaStatusChip(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold
         )
+    }
+}
+
+// ============================================================
+// UNIFIED CONNECTION & SYNCHRONIZATION STATUS INDICATOR
+// ============================================================
+
+enum class SmaSyncStatus(
+    val label: String,
+    val description: String
+) {
+    BACKEND_SYNCED("Synced", "All records synced with clinical backend"),
+    SAVED_LOCALLY("Saved Locally", "Saved in encrypted local vault"),
+    QUEUED_FOR_SYNC("Queued", "Queued to sync when server is reachable"),
+    OFFLINE("Offline", "Offline - local device storage active")
+}
+
+@Composable
+fun SmaSyncStatusIndicator(
+    status: SmaSyncStatus,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val (icon, containerColor, contentColor) = when (status) {
+        SmaSyncStatus.BACKEND_SYNCED -> Triple(
+            Icons.Default.CloudDone,
+            colors.primaryContainer,
+            colors.onPrimaryContainer
+        )
+        SmaSyncStatus.SAVED_LOCALLY -> Triple(
+            Icons.Default.Lock,
+            colors.secondaryContainer,
+            colors.onSecondaryContainer
+        )
+        SmaSyncStatus.QUEUED_FOR_SYNC -> Triple(
+            Icons.Default.CloudUpload,
+            colors.surfaceVariant,
+            colors.onSurfaceVariant
+        )
+        SmaSyncStatus.OFFLINE -> Triple(
+            Icons.Default.CloudOff,
+            colors.surfaceVariant.copy(alpha = 0.6f),
+            colors.outline
+        )
+    }
+
+    Surface(
+        modifier = modifier
+            .semantics {
+                contentDescription = "${status.label}: ${status.description}"
+            },
+        shape = RoundedCornerShape(100.dp),
+        color = containerColor,
+        border = BorderStroke(0.5.dp, contentColor.copy(alpha = 0.2f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = status.label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor
+            )
+        }
     }
 }
 
@@ -544,18 +532,25 @@ fun SmaPrimaryButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null
 ) {
+    val accessibility = LocalSmaAccessibility.current
+    val interactionSource = remember { MutableInteractionSource() }
+
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
+            .calmPressScale(interactionSource)
             .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
+            .heightIn(min = accessibility.buttonMinHeightDp.dp.coerceAtLeast(48.dp))
+            .focusable()
+            .semantics { role = Role.Button },
+        shape = CalmShapes.Control,
         colors = ButtonDefaults.buttonColors(
-            containerColor = SagePrimary,
-            contentColor = OnSagePrimary,
-            disabledContainerColor = SurfaceContainerHigh,
-            disabledContentColor = OutlineColor
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = MaterialTheme.colorScheme.outline
         )
     ) {
         Row(
@@ -591,18 +586,25 @@ fun SmaSecondaryButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null
 ) {
+    val accessibility = LocalSmaAccessibility.current
+    val interactionSource = remember { MutableInteractionSource() }
+
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
+            .calmPressScale(interactionSource)
             .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
+            .heightIn(min = accessibility.buttonMinHeightDp.dp.coerceAtLeast(48.dp))
+            .focusable()
+            .semantics { role = Role.Button },
+        shape = CalmShapes.Control,
         colors = ButtonDefaults.buttonColors(
-            containerColor = SurfaceContainerHigh,
-            contentColor = OnWarmStone,
-            disabledContainerColor = SurfaceContainerLow,
-            disabledContentColor = OutlineColor
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            disabledContentColor = MaterialTheme.colorScheme.outline
         )
     ) {
         Row(
@@ -613,7 +615,7 @@ fun SmaSecondaryButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = OnWarmStone,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -639,21 +641,30 @@ fun SmaOutlinedButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null
 ) {
+    val accessibility = LocalSmaAccessibility.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val strokeWidth = if (accessibility.highContrast) 2.dp else 1.dp
+    val strokeColor = if (accessibility.highContrast) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
+            .calmPressScale(interactionSource)
             .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
+            .heightIn(min = accessibility.buttonMinHeightDp.dp.coerceAtLeast(48.dp))
+            .focusable()
+            .semantics { role = Role.Button },
+        shape = CalmShapes.Control,
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = OnWarmStone
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        border = ButtonDefaults.outlinedButtonBorder.copy(
-            brush = androidx.compose.ui.graphics.SolidColor(
-                OutlineVariantColor
-            )
-        )
+        border = BorderStroke(strokeWidth, strokeColor)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -663,7 +674,7 @@ fun SmaOutlinedButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = OnWarmStone,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -673,6 +684,185 @@ fun SmaOutlinedButton(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+    }
+}
+
+// ============================================================
+// CALMCARE 2.0 GLASS BUTTON
+// ============================================================
+
+@Composable
+fun SmaGlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null
+) {
+    val accessibility = LocalSmaAccessibility.current
+    val calmColors = CalmTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val strokeWidth = if (accessibility.highContrast) 2.dp else 1.dp
+    val strokeColor = if (accessibility.highContrast) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        calmColors.glassBorder
+    }
+
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        modifier = modifier
+            .calmPressScale(interactionSource)
+            .fillMaxWidth()
+            .heightIn(min = accessibility.buttonMinHeightDp.dp.coerceAtLeast(48.dp))
+            .focusable()
+            .semantics { role = Role.Button },
+        shape = CalmShapes.Control,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (accessibility.highContrast) MaterialTheme.colorScheme.surface else calmColors.glassFill,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            disabledContentColor = MaterialTheme.colorScheme.outline
+        ),
+        border = BorderStroke(strokeWidth, strokeColor)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+// ============================================================
+// CALMCARE 2.0 SECTION HEADER
+// ============================================================
+
+@Composable
+fun SmaSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    actionText: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (!actionText.isNullOrBlank() && onActionClick != null) {
+            TextButton(
+                onClick = onActionClick,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .focusable()
+            ) {
+                Text(
+                    text = actionText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+// ============================================================
+// CALMCARE 2.0 INFO CALLOUT BANNER
+// ============================================================
+
+@Composable
+fun SmaInfoCallout(
+    text: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    icon: ImageVector = Icons.Default.Info,
+    containerColor: Color = CalmSoftMist,
+    contentColor: Color = CalmDeepOcean
+) {
+    val accessibility = LocalSmaAccessibility.current
+    val strokeWidth = if (accessibility.highContrast) 2.dp else 1.dp
+    val strokeColor = if (accessibility.highContrast) {
+        MaterialTheme.colorScheme.outline
+    } else {
+        contentColor.copy(alpha = 0.20f)
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CalmShapes.CardSubtle,
+        color = containerColor,
+        border = BorderStroke(strokeWidth, strokeColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(22.dp)
+            )
+
+            Column(modifier = Modifier.weight(1f)) {
+                if (!title.isNullOrBlank()) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.smamove.android.feature
 
+import com.smamove.android.feature.careplan.CarePlanTask
 import com.smamove.android.feature.careplan.CarePlanViewModel
 import com.smamove.android.feature.journal.JournalViewModel
 import org.junit.Assert.assertEquals
@@ -9,7 +10,14 @@ class DashboardDataViewModelTest {
 
     @Test
     fun carePlanTaskChangesUpdateCompletionCount() {
-        val viewModel = CarePlanViewModel()
+        val sampleTasks = listOf(
+            CarePlanTask(id = 1, title = "Task 1", isCompleted = true),
+            CarePlanTask(id = 2, title = "Task 2", isCompleted = false),
+            CarePlanTask(id = 3, title = "Task 3", isCompleted = false),
+            CarePlanTask(id = 4, title = "Task 4", isCompleted = false),
+            CarePlanTask(id = 5, title = "Task 5", isCompleted = true)
+        )
+        val viewModel = CarePlanViewModel(sampleTasks)
 
         assertEquals(2, viewModel.completedCount)
 

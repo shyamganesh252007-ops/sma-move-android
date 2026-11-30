@@ -1,0 +1,375 @@
+package com.smamove.android.feature.caregiver
+
+import com.smamove.android.core.network.ApiErrorParser
+import com.smamove.android.core.network.ApiService
+import com.smamove.android.core.network.NetworkResult
+import com.smamove.android.core.network.dto.*
+import com.smamove.android.core.security.TokenStorage
+import com.smamove.android.navigation.SessionExpiryHandler
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
+
+/**
+ * Repository coordinating patient-caregiver invitations, CareCircle management,
+ * authorization governance, and caregiver view of patient care plan data.
+ */
+class CareCircleRepository(
+    private val apiService: ApiService,
+    private val tokenStorage: TokenStorage,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
+
+    /**
+     * Patient creates a secure caregiver invitation code (Workflow A).
+     */
+    suspend fun createInvitation(
+        request: CreateCaregiverInvitationRequest
+    ): NetworkResult<CaregiverInvitationResponseData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.createCaregiverInvitation(request)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to generate caregiver invitation." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient retrieves connected caregivers, pending approval requests, and active invitations.
+     */
+    suspend fun getCareCircle(): NetworkResult<CareCircleData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getCareCircle()
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load CareCircle." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver validates an invitation code and previews patient identity & permissions.
+     */
+    suspend fun validateInvitation(
+        code: String
+    ): NetworkResult<InvitationPreviewData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.validateCaregiverInvitation(
+                ValidateInvitationRequest(invitationCode = code.trim().uppercase())
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Invalid invitation code." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver accepts a patient invitation (Workflow B).
+     */
+    suspend fun acceptInvitation(
+        code: String
+    ): NetworkResult<CaregiverRelationshipData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.acceptCaregiverInvitation(
+                AcceptInvitationRequest(invitationCode = code.trim().uppercase())
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to accept invitation." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver declines a patient invitation.
+     */
+    suspend fun declineInvitation(
+        code: String
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.declineCaregiverInvitation(
+                DeclineInvitationRequest(invitationCode = code.trim().uppercase())
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to decline invitation." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient cancels an unaccepted outgoing invitation.
+     */
+    suspend fun cancelInvitation(
+        invitationId: Int
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.cancelCaregiverInvitation(
+                CancelInvitationRequest(invitationId = invitationId)
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to cancel invitation." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient approves a pending caregiver request with defined permissions (Workflow C).
+     */
+    suspend fun approveRequest(
+        relationshipId: Int,
+        canViewCarePlan: Boolean = true,
+        canReceiveSummaries: Boolean = true,
+        canEditAssistance: Boolean = false
+    ): NetworkResult<CaregiverRelationshipData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.approveCaregiverRequest(
+                ApproveCaregiverRequest(
+                    relationshipId = relationshipId,
+                    action = "approve",
+                    canViewCarePlan = canViewCarePlan,
+                    canReceiveSummaries = canReceiveSummaries,
+                    canEditAssistance = canEditAssistance
+                )
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to approve caregiver." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient declines a pending caregiver request.
+     */
+    suspend fun rejectRequest(
+        relationshipId: Int
+    ): NetworkResult<CaregiverRelationshipData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.approveCaregiverRequest(
+                ApproveCaregiverRequest(
+                    relationshipId = relationshipId,
+                    action = "reject"
+                )
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to reject caregiver request." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Revoke caregiver access relationship.
+     */
+    suspend fun revokeAccess(
+        relationshipId: Int
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.revokeCaregiverAccess(
+                RevokeCaregiverAccessRequest(relationshipId = relationshipId)
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to revoke caregiver access." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver retrieves authorized patients list (GET /api/caregiver/patients.php).
+     */
+    suspend fun getCaregiverPatients(): NetworkResult<CaregiverPatientsListData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getCaregiverPatients()
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load authorized patients." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver retrieves authorized patient summary (GET /api/caregiver/patient_summary.php).
+     */
+    suspend fun getPatientSummary(
+        patientId: Int
+    ): NetworkResult<CaregiverPatientSummaryData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getCaregiverPatientSummary(patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load patient summary." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver retrieves patient care tasks when can_view_care_plan is permitted.
+     */
+    suspend fun getPatientCareTasks(
+        patientId: Int,
+        date: String? = null
+    ): NetworkResult<List<CareTaskData>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getCareTasks(date = date, patientId = patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.tasks, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load care plan tasks." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver retrieves patient latest wellbeing entry when permitted.
+     */
+    suspend fun getPatientLatestJournal(
+        patientId: Int
+    ): NetworkResult<JournalEntryData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getLatestJournalEntry(patientId = patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load wellbeing updates." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    private fun <T> handleHttpException(e: HttpException, requestEpoch: Long): NetworkResult<T> {
+        if (e.code() == 401) {
+            val isStillCurrent = (requestEpoch == SessionExpiryHandler.currentEpoch())
+            if (isStillCurrent) {
+                tokenStorage.clearTokens()
+                tokenStorage.clearSession()
+                SessionExpiryHandler.notifySessionExpired(requestEpoch)
+            }
+        }
+        val parsed = e.response()?.let { ApiErrorParser.parseError(it) }
+        return NetworkResult.Error(
+            message = parsed?.message ?: ApiErrorParser.getDefaultMessage(e.code()),
+            statusCode = e.code(),
+            throwable = e
+        )
+    }
+}

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    DEBUG-ONLY network security configuration.
+    This file is merged ONLY into debug builds.
+    It permits cleartext HTTP traffic to local development hosts:
+      - 10.0.2.2       Android Emulator loopback to host machine
+      - localhost / 127.0.0.1  direct loopback
+      - 172.23.51.176  SIMATS lab development PC (XAMPP backend)
+
+    Release builds use the main src/main/res/xml/network_security_config.xml,
+    which enforces HTTPS everywhere and contains none of these exceptions.
+-->
+<network-security-config>
+
+    <!-- Development Cleartext Traffic — debug builds only -->
+    <domain-config cleartextTrafficPermitted="true">
+
+        <!-- Android Emulator host loopback -->
+        <domain includeSubdomains="true">10.0.2.2</domain>
+
+        <!-- Local development -->
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+
+        <!-- Saveetha College Lab PC (XAMPP backend) — debug only -->
+        <domain includeSubdomains="true">172.23.51.176</domain>
+
+    </domain-config>
+
+</network-security-config>

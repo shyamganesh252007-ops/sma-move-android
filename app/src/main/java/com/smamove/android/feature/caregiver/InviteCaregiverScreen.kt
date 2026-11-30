@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaSecondaryButton
 import com.smamove.android.ui.components.SmaTopAppBar
@@ -41,9 +42,9 @@ fun InviteCaregiverScreen(
         "Primary Family Member / Caregiver",
         "Spouse / Partner",
         "Parent / Guardian",
-        "Adult Child",
+        "Adult Child / Sibling",
         "Community Support Worker",
-        "Physiotherapist / Clinician"
+        "Legal Guardian"
     )
 
     Scaffold(
@@ -104,7 +105,12 @@ fun InviteCaregiverScreen(
                 }
             }
 
-            // Input: Name
+            // Healthcare Professional Boundary Callout (Finding D)
+            SmaInfoCallout(
+                title = "Inviting Doctors or Physiotherapists?",
+                text = "Doctors, physiotherapists, and medical specialists connect via verified Healthcare Professional accounts rather than caregiver invitations. This maintains clinical boundary safeguards.",
+                icon = Icons.Default.MedicalServices
+            )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Caregiver Full Name",

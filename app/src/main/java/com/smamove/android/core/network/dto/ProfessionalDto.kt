@@ -1,0 +1,91 @@
+package com.smamove.android.core.network.dto
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Healthcare Professional Verification & Workspace DTOs.
+ */
+
+@Serializable
+data class ProfessionalDocumentData(
+    @SerialName("id") val id: Int = 0,
+    @SerialName("document_type") val documentType: String = "",
+    @SerialName("file_name") val fileName: String = "",
+    @SerialName("file_size") val fileSize: Long = 0L,
+    @SerialName("mime_type") val mimeType: String = "",
+    @SerialName("status") val status: String = "submitted",
+    @SerialName("uploaded_at") val uploadedAt: String = ""
+)
+
+@Serializable
+data class ProfessionalVerificationStatusData(
+    @SerialName("verification_status") val verificationStatus: String = "not_submitted",
+    @SerialName("profession_category") val professionCategory: String? = null,
+    @SerialName("registration_number") val registrationNumber: String? = null,
+    @SerialName("council_name") val councilName: String? = null,
+    @SerialName("state_jurisdiction") val stateJurisdiction: String? = null,
+    @SerialName("hpr_id") val hprId: String? = null,
+    @SerialName("nmr_id") val nmrId: String? = null,
+    @SerialName("institution_name") val institutionName: String? = null,
+    @SerialName("specialty") val specialty: String? = null,
+    @SerialName("professional_title") val professionalTitle: String? = null,
+    @SerialName("qualification") val qualification: String? = null,
+    @SerialName("can_access_clinical_records") val canAccessClinicalRecords: Boolean = false,
+    @SerialName("verified_at") val verifiedAt: String? = null,
+    @SerialName("verification_notes") val verificationNotes: String? = null,
+    @SerialName("verification_rejection_reason") val verificationRejectionReason: String? = null,
+    @SerialName("submitted_at") val submittedAt: String? = null,
+    @SerialName("documents") val documents: List<ProfessionalDocumentData> = emptyList()
+)
+
+@Serializable
+data class SubmitProfessionalVerificationRequest(
+    @SerialName("registration_number") val registrationNumber: String,
+    @SerialName("institution_name") val institutionName: String,
+    @SerialName("profession_category") val professionCategory: String? = null,
+    @SerialName("council_name") val councilName: String? = null,
+    @SerialName("state_jurisdiction") val stateJurisdiction: String? = null,
+    @SerialName("hpr_id") val hprId: String? = null,
+    @SerialName("nmr_id") val nmrId: String? = null,
+    @SerialName("specialty") val specialty: String? = null,
+    @SerialName("professional_title") val professionalTitle: String? = null,
+    @SerialName("qualification") val qualification: String? = null
+)
+
+@Serializable
+data class AuthorizedPatientItem(
+    @SerialName("access_id") val accessId: Int? = null,
+    @SerialName("patient_user_id") val patientUserId: Int = 0,
+    @SerialName("patient_name") val patientName: String = "",
+    @SerialName("patient_email") val patientEmail: String? = null,
+    @SerialName("clinical_scope") val clinicalScope: String? = null,
+    @SerialName("clinical_notes_access") val clinicalNotesAccess: Boolean = false,
+    @SerialName("care_plan_manage_access") val carePlanManageAccess: Boolean = false,
+    @SerialName("authorized_at") val authorizedAt: String? = null,
+    @SerialName("preferred_language") val preferredLanguage: String? = null,
+    @SerialName("date_of_birth") val dateOfBirth: String? = null,
+    @SerialName("emergency_contact_name") val emergencyContactName: String? = null,
+    @SerialName("emergency_contact_phone") val emergencyContactPhone: String? = null
+)
+
+@Serializable
+data class ProfessionalPatientsListData(
+    @SerialName("verification_status") val verificationStatus: String = "not_submitted",
+    @SerialName("is_verified") val isVerified: Boolean = false,
+    @SerialName("patients") val patients: List<AuthorizedPatientItem> = emptyList(),
+    @SerialName("total_count") val totalCount: Int = 0,
+    @SerialName("notice") val notice: String? = null
+)
+
+@Serializable
+data class ProfessionalDocumentUploadResponse(
+    @SerialName("id") val id: Int = 0,
+    @SerialName("document_type") val documentType: String = "",
+    @SerialName("file_name") val fileName: String = "",
+    @SerialName("file_size") val fileSize: Long = 0L,
+    @SerialName("mime_type") val mimeType: String = "",
+    @SerialName("status") val status: String = "submitted",
+    @SerialName("uploaded_at") val uploadedAt: String = "",
+    @SerialName("message") val message: String? = null
+)

@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaSecondaryButton
 import com.smamove.android.ui.components.SmaStatusChip
@@ -26,9 +27,16 @@ fun CheckInConfirmationScreen(
     onNavigateCarePlan: () -> Unit
 ) {
     val latest = viewModel.latestEntry
+    val colors = MaterialTheme.colorScheme
+    val energyLevel = latest?.let { entry ->
+        entry.energyLevel.ifBlank { entry.mood }.takeIf { it.isNotBlank() }
+    } ?: "Not available"
+    val comfortLevel = latest?.comfortLevel?.takeIf { it.isNotBlank() } ?: "Not available"
+    val fatigueLevel = latest?.fatigueLevel?.takeIf { it.isNotBlank() } ?: "Not available"
+    val recordedAt = latest?.timestamp?.takeIf { it > 0L }?.let(viewModel::formatDate) ?: "Not available"
 
     Scaffold(
-        containerColor = WarmStoneBackground
+        containerColor = colors.background
     ) { padding ->
         Column(
             modifier = Modifier
@@ -42,13 +50,13 @@ fun CheckInConfirmationScreen(
             Box(
                 modifier = Modifier
                     .size(80.dp)
-                    .background(SagePrimaryContainer, CircleShape),
+                    .background(colors.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = "Success",
-                    tint = OnSagePrimaryContainer,
+                    tint = colors.onPrimaryContainer,
                     modifier = Modifier.size(44.dp)
                 )
             }
@@ -59,7 +67,7 @@ fun CheckInConfirmationScreen(
                 text = "Check-in Complete",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = OnWarmStone
+                color = colors.onBackground
             )
 
             Spacer(Modifier.height(8.dp))
@@ -67,18 +75,17 @@ fun CheckInConfirmationScreen(
             Text(
                 text = "Your daily reflection has been recorded securely on your device for this session.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = OnWarmStoneVariant,
+                color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 24.sp
             )
 
             Spacer(Modifier.height(28.dp))
 
-            // Summary Card
-            Card(
+            // Summary Card with CalmGlassSurface
+            CalmGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceContainerLow)
+                shape = CalmShapes.CardLarge
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -93,51 +100,71 @@ fun CheckInConfirmationScreen(
                             text = "Recorded Summary",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                         SmaStatusChip(
-                            text = "Saved Locally",
+                            text = "Saved Locally (Encrypted)",
                             icon = Icons.Default.Lock,
-                            containerColor = OliveSecondaryContainer,
-                            contentColor = OnOliveSecondaryContainer
+                            containerColor = colors.secondaryContainer,
+                            contentColor = colors.onSecondaryContainer
                         )
                     }
 
-                    HorizontalDivider(color = OutlineVariantColor.copy(alpha = 0.3f))
+                    HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.4f))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Energy Rating", color = OnWarmStoneVariant, style = MaterialTheme.typography.bodyMedium)
-                        Text(latest?.mood ?: "Good", fontWeight = FontWeight.SemiBold, color = OnWarmStone)
+                        Text("Energy Rating", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text(energyLevel, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Physical Comfort", color = OnWarmStoneVariant, style = MaterialTheme.typography.bodyMedium)
-                        Text(latest?.comfortLevel ?: "Comfortable", fontWeight = FontWeight.SemiBold, color = OnWarmStone)
+                        Text("Physical Comfort", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text(comfortLevel, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                    }
+
+                    if (!latest?.mobilityObservation.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Mobility Observation", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            Text(latest?.mobilityObservation ?: "", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                        }
+                    }
+
+                    if (!latest?.respiratoryComfortObservation.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Respiratory Ease", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            Text(latest?.respiratoryComfortObservation ?: "", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                        }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Fatigue Level", color = OnWarmStoneVariant, style = MaterialTheme.typography.bodyMedium)
-                        Text(latest?.fatigueLevel ?: "Noticeable", fontWeight = FontWeight.SemiBold, color = OnWarmStone)
+                        Text("Fatigue Level", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text(fatigueLevel, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Recorded At", color = OnWarmStoneVariant, style = MaterialTheme.typography.bodyMedium)
+                        Text("Recorded At", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = latest?.let { viewModel.formatDate(it.timestamp) } ?: "Just now",
+                            text = recordedAt,
                             fontWeight = FontWeight.SemiBold,
-                            color = OnWarmStone
+                            color = colors.onSurface
                         )
                     }
                 }

@@ -16,7 +16,7 @@ class SmaMotionTest {
         assertEquals("Must contain exactly 4 patient navigation destinations", 4, destinations.size)
         assertEquals(SmaNavDestination.HOME, destinations[0])
         assertEquals(SmaNavDestination.CARE_PLAN, destinations[1])
-        assertEquals(SmaNavDestination.WELLBEING, destinations[2])
+        assertEquals(SmaNavDestination.HEALTH, destinations[2])
         assertEquals(SmaNavDestination.PROFILE, destinations[3])
     }
 
@@ -56,8 +56,8 @@ class SmaMotionTest {
         onNavigate(SmaNavDestination.CARE_PLAN)
         assertEquals(SmaNavDestination.CARE_PLAN, activeDestination)
 
-        onNavigate(SmaNavDestination.WELLBEING)
-        assertEquals(SmaNavDestination.WELLBEING, activeDestination)
+        onNavigate(SmaNavDestination.HEALTH)
+        assertEquals(SmaNavDestination.HEALTH, activeDestination)
 
         onNavigate(SmaNavDestination.PROFILE)
         assertEquals(SmaNavDestination.PROFILE, activeDestination)

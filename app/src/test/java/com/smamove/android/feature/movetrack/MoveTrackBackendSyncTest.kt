@@ -741,6 +741,9 @@ class MoveTrackBackendSyncTest {
 // =============================================================================
 
 class FakeMoveTrackApiService : ApiService {
+    override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+        ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
     var updateConsentError: Throwable? = null
     var startSessionError: Throwable? = null
     var completeSessionError: Throwable? = null

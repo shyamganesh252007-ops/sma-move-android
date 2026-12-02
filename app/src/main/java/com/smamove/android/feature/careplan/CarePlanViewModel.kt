@@ -150,21 +150,25 @@ class CarePlanViewModel @JvmOverloads constructor(
     /**
      * Optimistically toggles a task locally and launches background synchronization.
      */
-    fun toggleTask(taskId: Int) {
+    fun toggleTask(taskId: Int, onComplete: (() -> Unit)? = null) {
         val index = _tasks.indexOfFirst { it.id == taskId }
         if (index >= 0) {
             val task = _tasks[index]
             val nextState = !task.isCompleted
             _tasks[index] = task.copy(isCompleted = nextCompletedState(task.isCompleted))
 
-            repository?.let { repo ->
+            val repo = repository
+            if (repo != null) {
                 viewModelScope.launch {
                     repo.toggleTask(
                         taskId = taskId,
                         isCompleted = nextState,
                         date = repo.getTodayDate()
                     )
+                    onComplete?.invoke()
                 }
+            } else {
+                onComplete?.invoke()
             }
         }
     }
@@ -204,6 +208,12 @@ class CarePlanViewModel @JvmOverloads constructor(
 
     fun clearError() {
         _errorMessage.value = null
+    }
+
+    fun clearInMemorySession() {
+        _tasks.clear()
+        _errorMessage.value = null
+        _isLoading.value = false
     }
 
     companion object {

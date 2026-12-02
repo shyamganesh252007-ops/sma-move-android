@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -35,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.smamove.android.ui.animations.SmaMotion
 import com.smamove.android.ui.animations.rememberSmaAnimationSpec
 import com.smamove.android.ui.animations.rememberSmaReducedMotion
+import com.smamove.android.ui.theme.CalmGlassGradientDark
+import com.smamove.android.ui.theme.CalmGlassGradientLight
 import com.smamove.android.ui.theme.CalmShapes
 import com.smamove.android.ui.theme.CalmTheme
 import com.smamove.android.ui.theme.LocalSmaAccessibility
@@ -156,8 +160,8 @@ fun CalmDecorativeBackdrop(
 }
 
 /**
- * CalmCare 2.0 Liquid Glass surface.
- * Translucent backdrop with crisp hairline border and soft ambient shadow.
+ * CalmCare 3.0 Subtle Liquid Glass surface.
+ * Translucent backdrop with subtle ambient gradient, crisp 1dp hairline border, and soft shadow.
  * In high contrast mode, collapses to an opaque, highly accessible high-contrast surface.
  */
 @Composable
@@ -171,11 +175,16 @@ fun CalmGlassSurface(
 ) {
     val highContrast = LocalSmaAccessibility.current.highContrast
     val calmColors = CalmTheme.colors
+    val gradientBrush = when {
+        highContrast -> SolidColor(MaterialTheme.colorScheme.surface)
+        calmColors.isDark -> CalmGlassGradientDark
+        else -> CalmGlassGradientLight
+    }
 
     Surface(
         modifier = modifier,
         shape = shape,
-        color = if (highContrast) MaterialTheme.colorScheme.surface else calmColors.glassFill,
+        color = if (highContrast) MaterialTheme.colorScheme.surface else Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = if (highContrast) 2.dp else shadowElevation,
         tonalElevation = tonalElevation,
@@ -184,7 +193,90 @@ fun CalmGlassSurface(
             color = if (highContrast) MaterialTheme.colorScheme.outline else calmColors.glassBorder
         )
     ) {
-        Box(content = content)
+        Box(
+            modifier = Modifier.background(gradientBrush),
+            content = content
+        )
+    }
+}
+
+/**
+ * Reusable subtle Liquid Glass container for dialogs, bottom sheets, navigation surfaces, and floating panels.
+ */
+@Composable
+fun SmaGlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = CalmShapes.Card,
+    shadowElevation: Dp = 6.dp,
+    tonalElevation: Dp = 1.dp,
+    content: @Composable BoxScope.() -> Unit
+) {
+    CalmGlassSurface(
+        modifier = modifier,
+        shape = shape,
+        shadowElevation = shadowElevation,
+        tonalElevation = tonalElevation,
+        content = content
+    )
+}
+
+/**
+ * CalmCare 3.0 Subtle Liquid Glass Card.
+ * Features 22–26dp rounded corners, translucent tint, soft ambient gradient, 1dp hairline border,
+ * gentle shadow, safe opaque fallback in high contrast, and 48dp minimum interactive touch target.
+ */
+@Composable
+fun SmaGlassCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = CalmShapes.CardLarge,
+    shadowElevation: Dp = 4.dp,
+    containerBrush: Brush? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val highContrast = LocalSmaAccessibility.current.highContrast
+    val calmColors = CalmTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val resolvedBrush = when {
+        highContrast -> SolidColor(MaterialTheme.colorScheme.surface)
+        containerBrush != null -> containerBrush
+        calmColors.isDark -> CalmGlassGradientDark
+        else -> CalmGlassGradientLight
+    }
+
+    val interactiveModifier = if (onClick != null) {
+        modifier
+            .heightIn(min = 48.dp)
+            .calmPressScale(interactionSource)
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .focusable()
+    } else {
+        modifier
+    }
+
+    Surface(
+        modifier = interactiveModifier,
+        shape = shape,
+        color = if (highContrast) MaterialTheme.colorScheme.surface else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = if (highContrast) 2.dp else shadowElevation,
+        tonalElevation = 1.dp,
+        border = BorderStroke(
+            width = if (highContrast) 2.dp else 1.dp,
+            color = if (highContrast) MaterialTheme.colorScheme.outline else calmColors.glassBorder
+        )
+    ) {
+        Column(
+            modifier = Modifier.background(resolvedBrush),
+            content = content
+        )
     }
 }
 

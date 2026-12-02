@@ -414,4 +414,85 @@ class DtoContractAlignmentTest {
         assertEquals(42, toggle.taskId)
         assertTrue(toggle.isCompleted)
     }
+
+    // =========================================================================
+    // 4. CareCircle & Caregiver DTO Contract Verification
+    // =========================================================================
+
+    @Test
+    fun careCircleData_deserializesWithIntegerBooleans() {
+        val payload = """
+            {
+                "connected_caregivers": [
+                    {
+                        "relationship_id": 5,
+                        "patient_user_id": 2,
+                        "caregiver_user_id": 3,
+                        "relationship_type": "Primary Family Caregiver",
+                        "access_status": "approved",
+                        "can_view_care_plan": 1,
+                        "can_receive_summaries": 1,
+                        "can_edit_assistance": 0,
+                        "caregiver_name": "Jane Doe",
+                        "caregiver_email": "jane@example.com"
+                    }
+                ],
+                "pending_requests": [],
+                "active_invitations": [
+                    {
+                        "id": 10,
+                        "patient_user_id": 2,
+                        "invitation_code": "CARE-1234",
+                        "can_view_care_plan": 1,
+                        "can_receive_summaries": 1,
+                        "can_edit_assistance": 0,
+                        "status": "active"
+                    }
+                ]
+            }
+        """.trimIndent()
+
+        val data = json.decodeFromString<CareCircleData>(payload)
+        assertEquals(1, data.connectedCaregivers.size)
+        val cg = data.connectedCaregivers.first()
+        assertEquals(5, cg.relationshipId)
+        assertTrue(cg.canViewCarePlan)
+        assertTrue(cg.canReceiveSummaries)
+        assertFalse(cg.canEditAssistance)
+
+        assertEquals(1, data.activeInvitations.size)
+        val inv = data.activeInvitations.first()
+        assertEquals("CARE-1234", inv.invitationCode)
+        assertTrue(inv.canViewCarePlan)
+        assertTrue(inv.canReceiveSummaries)
+        assertFalse(inv.canEditAssistance)
+    }
+
+    @Test
+    fun careCircleData_deserializesWithStandardBooleans() {
+        val payload = """
+            {
+                "connected_caregivers": [
+                    {
+                        "id": 5,
+                        "relationship_id": 5,
+                        "patient_user_id": 2,
+                        "caregiver_user_id": 3,
+                        "relationship_type": "Primary Family Caregiver",
+                        "access_status": "approved",
+                        "can_view_care_plan": true,
+                        "can_receive_summaries": true,
+                        "can_edit_assistance": false,
+                        "caregiver_name": "Jane Doe"
+                    }
+                ],
+                "pending_requests": [],
+                "active_invitations": []
+            }
+        """.trimIndent()
+
+        val data = json.decodeFromString<CareCircleData>(payload)
+        assertEquals(1, data.connectedCaregivers.size)
+        assertTrue(data.connectedCaregivers.first().canViewCarePlan)
+    }
 }

@@ -1,6 +1,9 @@
 package com.smamove.android.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -18,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +32,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.smamove.android.core.security.AppLockSecurityManager
 import com.smamove.android.core.security.PinVerificationResult
+import com.smamove.android.ui.animations.SmaMotion
+import com.smamove.android.ui.animations.rememberSmaReducedMotion
 import com.smamove.android.ui.theme.*
 
 enum class PinDialogMode {
@@ -240,6 +246,22 @@ fun PinManagementDialog(
         }
     }
 
+    val isReducedMotion = rememberSmaReducedMotion()
+    var isDialogVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        isDialogVisible = true
+    }
+    val dialogScale by animateFloatAsState(
+        targetValue = if (isDialogVisible) 1f else 0.94f,
+        animationSpec = if (isReducedMotion) snap() else tween(durationMillis = SmaMotion.FAST, easing = SmaMotion.ENTRANCE_EASING),
+        label = "PinDialogScale"
+    )
+    val dialogAlpha by animateFloatAsState(
+        targetValue = if (isDialogVisible) 1f else 0f,
+        animationSpec = if (isReducedMotion) snap() else tween(durationMillis = SmaMotion.FAST, easing = SmaMotion.ENTRANCE_EASING),
+        label = "PinDialogAlpha"
+    )
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -248,9 +270,14 @@ fun PinManagementDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .wrapContentHeight()
-                .padding(vertical = 24.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = WarmStoneBackground,
+                .padding(vertical = 24.dp)
+                .graphicsLayer {
+                    scaleX = dialogScale
+                    scaleY = dialogScale
+                    alpha = dialogAlpha
+                },
+            shape = CalmShapes.CardLarge,
+            color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(

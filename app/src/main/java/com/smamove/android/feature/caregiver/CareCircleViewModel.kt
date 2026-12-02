@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 data class CareCircleUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    val refreshWarning: String? = null,
     val successMessage: String? = null,
     val careCircle: CareCircleData = CareCircleData(),
     val lastCreatedInvitation: CaregiverInvitationResponseData? = null,
@@ -31,7 +32,10 @@ data class CareCircleUiState(
     val selectedPatientSummary: CaregiverPatientSummaryData? = null,
     val selectedPatientTasks: List<CareTaskData> = emptyList(),
     val selectedPatientJournal: JournalEntryData? = null,
-    val selectedPendingRequest: CaregiverRelationshipData? = null
+    val selectedPendingRequest: CaregiverRelationshipData? = null,
+    val directoryProfessionals: List<DirectoryProfessionalItem> = emptyList(),
+    val isSearchingProfessionals: Boolean = false,
+    val incomingInvitations: List<InvitationPreviewData> = emptyList()
 )
 
 /**
@@ -88,16 +92,32 @@ class CareCircleViewModel(
                         it.copy(
                             isLoading = false,
                             careCircle = result.data,
-                            error = null
+                            error = null,
+                            refreshWarning = null
                         )
                     }
                 }
                 is NetworkResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = result.message
-                        )
+                    val hasExistingData = _uiState.value.careCircle.connectedCaregivers.isNotEmpty() ||
+                            _uiState.value.careCircle.activeInvitations.isNotEmpty() ||
+                            _uiState.value.careCircle.pendingRequests.isNotEmpty() ||
+                            _uiState.value.careCircle.connectedProfessionals.isNotEmpty()
+                    if (hasExistingData) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                refreshWarning = "Unable to refresh CareCircle: ${result.message}",
+                                error = null
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = result.message,
+                                refreshWarning = null
+                            )
+                        }
                     }
                 }
                 is NetworkResult.Loading -> Unit
@@ -326,6 +346,94 @@ class CareCircleViewModel(
         }
     }
 
+    /**
+     * Patient authorizes a healthcare professional for clinical monitoring.
+     */
+    fun authorizeProfessional(
+        professionalUserId: Int,
+        clinicalScope: String = "Physical Therapy & Respiratory Monitoring",
+        clinicalNotesAccess: Boolean = false,
+        carePlanManageAccess: Boolean = false,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                repository.authorizeProfessional(
+                    professionalUserId = professionalUserId,
+                    clinicalScope = clinicalScope,
+                    clinicalNotesAccess = clinicalNotesAccess,
+                    carePlanManageAccess = carePlanManageAccess
+                )
+            }
+            when (result) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            successMessage = result.message.ifBlank { "Specialist clinical access authorized." }
+                        )
+                    }
+                    loadCareCircle(forceRefresh = true)
+                    onComplete?.invoke(true)
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = result.message
+                        )
+                    }
+                    onComplete?.invoke(false)
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    /**
+     * Patient revokes clinical access for a healthcare professional.
+     */
+    fun revokeProfessional(
+        professionalUserId: Int,
+        reason: String? = null,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                repository.revokeProfessional(
+                    professionalUserId = professionalUserId,
+                    reason = reason
+                )
+            }
+            when (result) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            successMessage = result.message.ifBlank { "Clinical access revoked." }
+                        )
+                    }
+                    loadCareCircle(forceRefresh = true)
+                    onComplete?.invoke(true)
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = result.message
+                        )
+                    }
+                    onComplete?.invoke(false)
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
     // ==========================================
     // CAREGIVER WORKFLOWS
     // ==========================================
@@ -540,6 +648,116 @@ class CareCircleViewModel(
                 is NetworkResult.Loading -> Unit
             }
         }
+    }
+
+    fun searchProfessionals(query: String) {
+        _uiState.update { it.copy(isSearchingProfessionals = true, error = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                repository.searchProfessionals(query)
+            }
+            when (result) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSearchingProfessionals = false,
+                            directoryProfessionals = result.data
+                        )
+                    }
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSearchingProfessionals = false,
+                            error = result.message
+                        )
+                    }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun requestProfessionalConnection(
+        professionalUserId: Int,
+        clinicalScope: String = "Physical Therapy & Respiratory Monitoring",
+        onComplete: (() -> Unit)? = null
+    ) {
+        _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                repository.requestProfessionalConnection(professionalUserId, clinicalScope)
+            }
+            when (result) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            successMessage = result.message.ifBlank { "Connection request sent to healthcare professional." }
+                        )
+                    }
+                    loadCareCircle(forceRefresh = true)
+                    onComplete?.invoke()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = result.message
+                        )
+                    }
+                    onComplete?.invoke()
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun loadIncomingInvitations() {
+        viewModelScope.launch {
+            when (val result = withContext(ioDispatcher) { repository.getIncomingInvitations() }) {
+                is NetworkResult.Success -> {
+                    _uiState.update { it.copy(incomingInvitations = result.data) }
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun assistPatientTask(
+        patientId: Int,
+        taskId: Int,
+        isCompleted: Boolean = true,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (
+                val result = withContext(ioDispatcher) {
+                    repository.assistPatientTask(patientId, taskId, isCompleted)
+                }
+            ) {
+                is NetworkResult.Success -> {
+                    loadPatientDetails(patientId) {
+                        _uiState.update { it.copy(isLoading = false, error = null) }
+                        onSuccess?.invoke()
+                    }
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = result.message
+                        )
+                    }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun clearInMemorySession() {
+        _uiState.value = CareCircleUiState()
     }
 }
 

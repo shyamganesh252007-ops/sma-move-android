@@ -70,12 +70,47 @@ data class AuthorizedPatientItem(
 )
 
 @Serializable
+data class PendingProfessionalRequestItem(
+    @SerialName("access_id") val accessId: Int = 0,
+    @SerialName("patient_user_id") val patientUserId: Int = 0,
+    @SerialName("patient_name") val patientName: String = "",
+    @SerialName("clinical_scope") val clinicalScope: String? = null
+)
+
+@Serializable
 data class ProfessionalPatientsListData(
     @SerialName("verification_status") val verificationStatus: String = "not_submitted",
     @SerialName("is_verified") val isVerified: Boolean = false,
     @SerialName("patients") val patients: List<AuthorizedPatientItem> = emptyList(),
+    @SerialName("pending_requests") val pendingRequests: List<PendingProfessionalRequestItem> = emptyList(),
     @SerialName("total_count") val totalCount: Int = 0,
     @SerialName("notice") val notice: String? = null
+)
+
+@Serializable
+data class DirectoryProfessionalItem(
+    @SerialName("professional_user_id") val professionalUserId: Int = 0,
+    @SerialName("full_name") val fullName: String = "",
+    @SerialName("profession_category") val professionCategory: String? = null,
+    @SerialName("specialty") val specialty: String? = null,
+    @SerialName("institution_name") val institutionName: String? = null,
+    @SerialName("registration_number") val registrationNumber: String? = null,
+    @SerialName("council_name") val councilName: String? = null,
+    @SerialName("state_jurisdiction") val stateJurisdiction: String? = null,
+    @SerialName("verification_status") val verificationStatus: String = "not_submitted",
+    @SerialName("is_verified") val isVerified: Boolean = false
+)
+
+@Serializable
+data class ProfessionalDirectoryResponseData(
+    @SerialName("professionals") val professionals: List<DirectoryProfessionalItem> = emptyList(),
+    @SerialName("total_count") val totalCount: Int = 0
+)
+
+@Serializable
+data class RespondProfessionalRequestPayload(
+    @SerialName("patient_user_id") val patientUserId: Int,
+    @SerialName("action") val action: String
 )
 
 @Serializable
@@ -88,4 +123,17 @@ data class ProfessionalDocumentUploadResponse(
     @SerialName("status") val status: String = "submitted",
     @SerialName("uploaded_at") val uploadedAt: String = "",
     @SerialName("message") val message: String? = null
+)
+
+/**
+ * Payload sent by patient to authorize or revoke a clinical specialist.
+ */
+@Serializable
+data class AuthorizeProfessionalRequest(
+    @SerialName("professional_user_id") val professionalUserId: Int,
+    @SerialName("action") val action: String = "authorize",
+    @SerialName("clinical_scope") val clinicalScope: String = "Physical Therapy & Respiratory Monitoring",
+    @SerialName("clinical_notes_access") val clinicalNotesAccess: Boolean = false,
+    @SerialName("care_plan_manage_access") val carePlanManageAccess: Boolean = false,
+    @SerialName("reason") val reason: String? = null
 )

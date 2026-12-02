@@ -77,6 +77,7 @@ import com.smamove.android.feature.appointments.AppointmentViewModel
 import com.smamove.android.feature.appointments.AppointmentViewModelFactory
 
 // Medical Records Integration
+import com.smamove.android.feature.records.LocalMedicalDocumentStore
 import com.smamove.android.feature.records.MedicalRecordsRepository
 import com.smamove.android.feature.records.MedicalRecordsViewModel
 import com.smamove.android.feature.records.MedicalRecordsViewModelFactory
@@ -100,12 +101,15 @@ import com.smamove.android.feature.careplan.CarePlanViewModel
 import com.smamove.android.feature.careplan.CarePlanViewModelFactory
 import com.smamove.android.feature.careplan.CareTaskDetailsScreen
 import com.smamove.android.feature.careplan.DailyCarePlanDetailsScreen
+import com.smamove.android.feature.health.DoctorVisitSummaryScreen
+import com.smamove.android.feature.health.HealthRepository
+import com.smamove.android.feature.health.HealthTrackerScreen
+import com.smamove.android.feature.health.HealthViewModel
+import com.smamove.android.feature.health.MyProgressScreen
 import com.smamove.android.feature.journal.CheckInConfirmationScreen
 import com.smamove.android.feature.journal.JournalRepository
 import com.smamove.android.feature.journal.JournalViewModel
 import com.smamove.android.feature.journal.JournalViewModelFactory
-import com.smamove.android.feature.journal.WellbeingJournalScreen
-import com.smamove.android.feature.journal.WellbeingJournalSymptomScreen
 import com.smamove.android.feature.movetrack.MoveTrackConsentOptionsScreen
 import com.smamove.android.feature.movetrack.MoveTrackConsentScreen
 import com.smamove.android.feature.movetrack.MoveTrackDetailedConsentScreen
@@ -368,6 +372,15 @@ fun AppNavigation(
                 val journalViewModel: JournalViewModel = viewModel(
                     factory = JournalViewModelFactory(journalRepository)
                 )
+                val healthRepository = remember(storage) {
+                    HealthRepository(
+                        tokenStorage = storage,
+                        securePreferences = EncryptedTokenStorage.createEncryptedPreferences(context)
+                    )
+                }
+                val healthViewModel: HealthViewModel = remember(healthRepository) {
+                    HealthViewModel(healthRepository)
+                }
 
                 val patientDashboardRepository = remember(apiService, storage) {
                     PatientDashboardRepository(
@@ -423,6 +436,9 @@ fun AppNavigation(
 
                         if (!isAuthRoute) {
                             journalViewModel.clearInMemorySession()
+                            carePlanViewModel.clearInMemorySession()
+                            healthViewModel.clearInMemorySession()
+                            patientDashboardViewModel.clearInMemorySession()
                             manager.performLogout()
 
                             navController.navigate(Routes.ROLE_SELECTION) {
@@ -431,22 +447,6 @@ fun AppNavigation(
                                 }
                                 launchSingleTop = true
                             }
-                        }
-                    }
-                }
-
-                val handleSignOut: () -> Unit = {
-                    coroutineScope.launch {
-                        journalViewModel.clearInMemorySession()
-                        moveTrackViewModel.resetSession()
-                        carePlanRepository.clearLocalCache()
-                        manager.performLogout()
-
-                        navController.navigate(Routes.ROLE_SELECTION) {
-                            popUpTo(0) {
-                                inclusive = true
-                            }
-                            launchSingleTop = true
                         }
                     }
                 }
@@ -482,9 +482,18 @@ fun AppNavigation(
                     MedicalRecordsRepository(apiService, storage)
                 }
 
+                val localMedicalDocumentStore = remember(context, storage) {
+                    LocalMedicalDocumentStore(
+                        context = context.applicationContext,
+                        tokenStorage = storage,
+                        securePreferences = EncryptedTokenStorage.createEncryptedPreferences(context)
+                    )
+                }
+
                 val medicalRecordsViewModel: MedicalRecordsViewModel = viewModel(
                     factory = MedicalRecordsViewModelFactory(
-                        medicalRecordsRepository
+                        medicalRecordsRepository,
+                        localMedicalDocumentStore
                     )
                 )
 
@@ -498,6 +507,31 @@ fun AppNavigation(
                         careCircleRepository
                     )
                 )
+
+                // Shared Professional ViewModel (preserves credentials across registration & verification)
+                val professionalViewModel: com.smamove.android.feature.professional.ProfessionalViewModel = viewModel()
+
+                val handleSignOut: () -> Unit = {
+                    coroutineScope.launch {
+                        journalViewModel.clearInMemorySession()
+                        carePlanViewModel.clearInMemorySession()
+                        healthViewModel.clearInMemorySession()
+                        patientDashboardViewModel.clearInMemorySession()
+                        medicalRecordsViewModel.clearInMemorySession()
+                        careCircleViewModel.clearInMemorySession()
+                        professionalViewModel.clearInMemorySession()
+                        moveTrackViewModel.resetSession()
+                        carePlanRepository.clearLocalCache()
+                        manager.performLogout()
+
+                        navController.navigate(Routes.ROLE_SELECTION) {
+                            popUpTo(0) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                }
 
                 // --------------------------------------------------
                 // 6. Navigation graph with accessible transitions
@@ -554,6 +588,10 @@ fun AppNavigation(
                             onLoginSuccess = {
                                 profileViewModel.refresh()
                                 journalViewModel.loadEntries()
+                                healthViewModel.loadObservations()
+                                patientDashboardViewModel.refresh()
+                                carePlanViewModel.loadTasks()
+                                medicalRecordsViewModel.loadDocuments(forceRefresh = true)
                                 navController.navigate(Routes.PATIENT_DASHBOARD) {
                                     popUpTo(Routes.ROLE_SELECTION) {
                                         inclusive = true
@@ -714,7 +752,7 @@ fun AppNavigation(
 
                             onOpenJournal = {
                                 navController.navigate(
-                                    Routes.WELLBEING_JOURNAL
+                                    Routes.HEALTH_TRACKER
                                 )
                             },
 
@@ -775,7 +813,7 @@ fun AppNavigation(
                             },
                             onNavigateJournal = {
                                 navController.navigate(
-                                    Routes.WELLBEING_JOURNAL
+                                    Routes.HEALTH_TRACKER
                                 )
                             },
                             onNavigateProfile = {
@@ -824,56 +862,60 @@ fun AppNavigation(
                         )
                     }
 
-                    // 5. Wellbeing Journal
+                    // 5. Health & Progress Tracker
                     composable(
-                        route = Routes.WELLBEING_JOURNAL,
+                        route = Routes.HEALTH_TRACKER,
                         enterTransition = smaTabEnterTransition(isReducedMotion),
                         exitTransition = smaTabExitTransition(isReducedMotion),
                         popEnterTransition = smaTabEnterTransition(isReducedMotion),
                         popExitTransition = smaTabExitTransition(isReducedMotion)
                     ) {
-                        WellbeingJournalScreen(
-                            viewModel = journalViewModel,
+                        HealthTrackerScreen(
+                            viewModel = healthViewModel,
                             onBack = {
                                 navController.popBackStack()
                             },
-                            onOpenSymptomNotes = {
-                                navController.navigate(
-                                    Routes.WELLBEING_JOURNAL_SYMPTOM
-                                )
+                            onOpenProgress = {
+                                navController.navigate(Routes.MY_PROGRESS)
                             },
-                            onCheckInConfirmed = {
-                                navController.navigate(
-                                    Routes.CHECK_IN_CONFIRMATION
-                                )
+                            onOpenVisitSummary = {
+                                navController.navigate(Routes.DOCTOR_VISIT_SUMMARY)
                             },
                             onNavigateHome = {
-                                navController.navigate(
-                                    Routes.PATIENT_DASHBOARD
-                                )
+                                navController.navigate(Routes.PATIENT_DASHBOARD)
                             },
                             onNavigateCarePlan = {
                                 navController.navigate(Routes.CARE_PLAN)
                             },
                             onNavigateProfile = {
-                                navController.navigate(
-                                    Routes.PROFILE_SETTINGS
-                                )
+                                navController.navigate(Routes.PROFILE_SETTINGS)
                             }
                         )
                     }
 
-                    // 6. Wellbeing Journal with Symptom Notes
-                    composable(Routes.WELLBEING_JOURNAL_SYMPTOM) {
-                        WellbeingJournalSymptomScreen(
-                            viewModel = journalViewModel,
+                    // 6. My Progress
+                    composable(Routes.MY_PROGRESS) {
+                        MyProgressScreen(
+                            healthViewModel = healthViewModel,
+                            carePlanViewModel = carePlanViewModel,
+                            dashboardViewModel = patientDashboardViewModel,
                             onBack = {
                                 navController.popBackStack()
                             },
-                            onCheckInConfirmed = {
-                                navController.navigate(
-                                    Routes.CHECK_IN_CONFIRMATION
-                                )
+                            onOpenVisitSummary = {
+                                navController.navigate(Routes.DOCTOR_VISIT_SUMMARY)
+                            }
+                        )
+                    }
+
+                    // 6b. Doctor Visit Summary
+                    composable(Routes.DOCTOR_VISIT_SUMMARY) {
+                        DoctorVisitSummaryScreen(
+                            healthViewModel = healthViewModel,
+                            carePlanViewModel = carePlanViewModel,
+                            dashboardViewModel = patientDashboardViewModel,
+                            onBack = {
+                                navController.popBackStack()
                             }
                         )
                     }
@@ -966,7 +1008,7 @@ fun AppNavigation(
                             },
                             onNavigateJournal = {
                                 navController.navigate(
-                                    Routes.WELLBEING_JOURNAL
+                                    Routes.HEALTH_TRACKER
                                 )
                             }
                         )
@@ -1115,6 +1157,7 @@ fun AppNavigation(
                     // 15. Invite Caregiver
                     composable(Routes.INVITE_CAREGIVER) {
                         InviteCaregiverScreen(
+                            viewModel = careCircleViewModel,
                             onBack = {
                                 navController.popBackStack()
                             },
@@ -1167,7 +1210,7 @@ fun AppNavigation(
                             },
                             onOpenManageCaregivers = {
                                 navController.navigate(
-                                    Routes.MANAGE_CONNECTED_CAREGIVERS
+                                    Routes.CAREGIVER_ACCEPT_INVITATION
                                 )
                             },
                             onOpenTaskDetails = { taskId ->
@@ -1187,6 +1230,7 @@ fun AppNavigation(
                     // 18. Shared Care Updates
                     composable(Routes.SHARED_CARE_UPDATES) {
                         SharedCareUpdatesScreen(
+                            careCircleViewModel = careCircleViewModel,
                             onBack = {
                                 navController.popBackStack()
                             }
@@ -1231,6 +1275,7 @@ fun AppNavigation(
                             },
                             onLoginSuccess = {
                                 profileViewModel.refresh()
+                                professionalViewModel.loadData()
                                 navController.navigate(
                                     Routes.PROFESSIONAL_PROFILE
                                 ) {
@@ -1252,7 +1297,20 @@ fun AppNavigation(
                                 navController.navigate(
                                     Routes.PROFESSIONAL_VERIFICATION_SUBMISSION
                                 )
-                            }
+                            },
+                            onCacheCredentials = { category, regNum, council, state, nmr, hpr, inst, spec ->
+                                professionalViewModel.cacheDraftCredentials(
+                                    professionCategory = category,
+                                    registrationNumber = regNum,
+                                    councilName = council,
+                                    stateJurisdiction = state,
+                                    nmrId = nmr,
+                                    hprId = hpr,
+                                    institutionName = inst,
+                                    specialty = spec
+                                )
+                            },
+                            viewModel = authViewModel
                         )
                     }
 
@@ -1268,7 +1326,8 @@ fun AppNavigation(
                                 navController.navigate(
                                     Routes.PROFESSIONAL_VERIFICATION_PENDING
                                 )
-                            }
+                            },
+                            viewModel = professionalViewModel
                         )
                     }
 
@@ -1301,6 +1360,7 @@ fun AppNavigation(
                         popExitTransition = smaTabExitTransition(isReducedMotion)
                     ) {
                         ProfessionalProfileScreen(
+                            viewModel = professionalViewModel,
                             onSignOut = handleSignOut,
                             onBack = {
                                 navController.popBackStack()

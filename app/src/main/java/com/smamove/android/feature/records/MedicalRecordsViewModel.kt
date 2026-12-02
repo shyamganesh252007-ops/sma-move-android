@@ -8,10 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.smamove.android.core.network.NetworkResult
 import com.smamove.android.core.network.dto.DocumentCategory
 import com.smamove.android.core.network.dto.MedicalDocumentDto
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Observable UI state representation for the Medical Records module.
@@ -23,7 +25,8 @@ sealed interface MedicalRecordsUiState {
         val allDocuments: List<MedicalDocumentDto>,
         val filteredDocuments: List<MedicalDocumentDto>,
         val selectedCategory: DocumentCategory?,
-        val searchQuery: String
+        val searchQuery: String,
+        val refreshWarning: String? = null
     ) : MedicalRecordsUiState
 
     data class Empty(
@@ -51,7 +54,8 @@ sealed interface UploadUiState {
 }
 
 class MedicalRecordsViewModel(
-    private val repository: MedicalRecordsRepository
+    private val repository: MedicalRecordsRepository,
+    private val localDocumentStore: LocalMedicalDocumentStore? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MedicalRecordsUiState>(MedicalRecordsUiState.Loading)
@@ -59,6 +63,9 @@ class MedicalRecordsViewModel(
 
     private val _uploadState = MutableStateFlow<UploadUiState>(UploadUiState.Idle)
     val uploadState: StateFlow<UploadUiState> = _uploadState.asStateFlow()
+
+    private val _localDocumentIds = MutableStateFlow<Set<String>>(emptySet())
+    val localDocumentIds: StateFlow<Set<String>> = _localDocumentIds.asStateFlow()
 
     private var activeCategory: DocumentCategory? = null
     private var activeSearchQuery: String = ""
@@ -83,13 +90,18 @@ class MedicalRecordsViewModel(
             when (val result = repository.getMedicalDocuments(activeCategory)) {
                 is NetworkResult.Success -> {
                     cachedDocuments = result.data
+                    _localDocumentIds.value = withContext(Dispatchers.IO) {
+                        localDocumentStore?.getLocalDocumentIds() ?: emptySet()
+                    }
                     applyFilters()
                 }
                 is NetworkResult.Error -> {
-                    if (result.statusCode == 404 || result.statusCode == 501) {
+                    if (cachedDocuments.isNotEmpty()) {
+                        applyFilters(refreshWarning = result.message.ifBlank { "Unable to refresh records from server." })
+                    } else if (result.statusCode == 404 || result.statusCode == 501) {
                         _uiState.value = MedicalRecordsUiState.BackendUnavailable(
                             result.message.ifBlank {
-                                "Medical record storage is currently undergoing server configuration. No mock records are shown."
+                                "Clinical vault service is offline. No mock records are shown."
                             }
                         )
                     } else {
@@ -123,7 +135,7 @@ class MedicalRecordsViewModel(
         applyFilters()
     }
 
-    private fun applyFilters() {
+    private fun applyFilters(refreshWarning: String? = null) {
         if (_uiState.value is MedicalRecordsUiState.BackendUnavailable) {
             return
         }
@@ -153,7 +165,8 @@ class MedicalRecordsViewModel(
                 allDocuments = cachedDocuments,
                 filteredDocuments = filtered,
                 selectedCategory = activeCategory,
-                searchQuery = activeSearchQuery
+                searchQuery = activeSearchQuery,
+                refreshWarning = refreshWarning
             )
         }
     }
@@ -219,6 +232,15 @@ class MedicalRecordsViewModel(
                 notes = notes
             )) {
                 is NetworkResult.Success -> {
+                    val sourceUri = readyFile.uri
+                    if (sourceUri != null && localDocumentStore != null) {
+                        withContext(Dispatchers.IO) {
+                            localDocumentStore.saveDocumentCopy(result.data, sourceUri)
+                        }
+                        _localDocumentIds.value = withContext(Dispatchers.IO) {
+                            localDocumentStore.getLocalDocumentIds()
+                        }
+                    }
                     _uploadState.value = UploadUiState.UploadSuccess(result.data)
                     // Refresh records list
                     loadDocuments(forceRefresh = true)
@@ -248,6 +270,12 @@ class MedicalRecordsViewModel(
         viewModelScope.launch {
             when (val result = repository.deleteMedicalDocument(documentId)) {
                 is NetworkResult.Success -> {
+                    withContext(Dispatchers.IO) {
+                        localDocumentStore?.deleteLocalDocument(documentId)
+                    }
+                    _localDocumentIds.value = withContext(Dispatchers.IO) {
+                        localDocumentStore?.getLocalDocumentIds() ?: emptySet()
+                    }
                     cachedDocuments = cachedDocuments.filterNot { it.id == documentId }
                     applyFilters()
                     onSuccess()
@@ -260,18 +288,30 @@ class MedicalRecordsViewModel(
         }
     }
 
+    fun getLocalDocumentEntry(documentId: String): LocalMedicalDocumentEntry? {
+        return localDocumentStore?.getLocalDocument(documentId)
+    }
+
+    fun clearInMemorySession() {
+        cachedDocuments = emptyList()
+        _localDocumentIds.value = emptySet()
+        _uploadState.value = UploadUiState.Idle
+        _uiState.value = MedicalRecordsUiState.Loading
+    }
+
     fun retry() {
         loadDocuments(forceRefresh = true)
     }
 }
 
 class MedicalRecordsViewModelFactory(
-    private val repository: MedicalRecordsRepository
+    private val repository: MedicalRecordsRepository,
+    private val localDocumentStore: LocalMedicalDocumentStore? = null
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MedicalRecordsViewModel::class.java)) {
-            return MedicalRecordsViewModel(repository) as T
+            return MedicalRecordsViewModel(repository, localDocumentStore) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

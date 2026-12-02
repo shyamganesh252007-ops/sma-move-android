@@ -101,7 +101,7 @@ fun ProfileSettingsScreen(
         when (dest) {
             SmaNavDestination.HOME -> onNavigateHome()
             SmaNavDestination.CARE_PLAN -> onNavigateCarePlan()
-            SmaNavDestination.WELLBEING -> onNavigateJournal()
+            SmaNavDestination.HEALTH -> onNavigateJournal()
             SmaNavDestination.PROFILE -> Unit
         }
     }
@@ -254,7 +254,7 @@ fun ProfileSettingsScreen(
             )
 
             // Bottom clearance so content is never clipped by bottom navigation
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(84.dp))
         }
     }
 }

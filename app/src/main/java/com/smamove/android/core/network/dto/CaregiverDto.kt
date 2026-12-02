@@ -38,13 +38,15 @@ data class InviteCaregiverRequest(
 data class CaregiverInvitationResponseData(
     @SerialName("id") val id: Int = 0,
     @SerialName("patient_user_id") val patientUserId: Int = 0,
-    @SerialName("invitation_code") val invitationCode: String,
+    @SerialName("invitation_code") val invitationCode: String = "",
     @SerialName("caregiver_name") val caregiverName: String? = null,
     @SerialName("caregiver_contact") val caregiverContact: String? = null,
     @SerialName("relationship_type") val relationshipType: String = "Primary Family Member / Caregiver",
-    @SerialName("can_view_care_plan") val canViewCarePlan: Boolean = true,
-    @SerialName("can_receive_summaries") val canReceiveSummaries: Boolean = true,
-    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false,
+    @SerialName("can_view_care_plan") @Serializable(with = FlexibleBooleanSerializer::class) val canViewCarePlan: Boolean = true,
+    @SerialName("can_receive_summaries") @Serializable(with = FlexibleBooleanSerializer::class) val canReceiveSummaries: Boolean = true,
+    @SerialName("can_edit_assistance") @Serializable(with = FlexibleBooleanSerializer::class) val canEditAssistance: Boolean = false,
+    @SerialName("can_view_health_observations") @Serializable(with = FlexibleBooleanSerializer::class) val canViewHealthObservations: Boolean = false,
+    @SerialName("can_assist_appointments") @Serializable(with = FlexibleBooleanSerializer::class) val canAssistAppointments: Boolean = false,
     @SerialName("status") val status: String = "active",
     @SerialName("expires_at") val expiresAt: String? = null
 )
@@ -76,9 +78,11 @@ data class InvitationPreviewData(
     @SerialName("patient_user_id") val patientUserId: Int = 0,
     @SerialName("patient_name") val patientName: String = "",
     @SerialName("relationship_type") val relationshipType: String = "",
-    @SerialName("can_view_care_plan") val canViewCarePlan: Boolean = true,
-    @SerialName("can_receive_summaries") val canReceiveSummaries: Boolean = true,
-    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false,
+    @SerialName("can_view_care_plan") @Serializable(with = FlexibleBooleanSerializer::class) val canViewCarePlan: Boolean = true,
+    @SerialName("can_receive_summaries") @Serializable(with = FlexibleBooleanSerializer::class) val canReceiveSummaries: Boolean = true,
+    @SerialName("can_edit_assistance") @Serializable(with = FlexibleBooleanSerializer::class) val canEditAssistance: Boolean = false,
+    @SerialName("can_view_health_observations") @Serializable(with = FlexibleBooleanSerializer::class) val canViewHealthObservations: Boolean = false,
+    @SerialName("can_assist_appointments") @Serializable(with = FlexibleBooleanSerializer::class) val canAssistAppointments: Boolean = false,
     @SerialName("expires_at") val expiresAt: String = "",
     @SerialName("status") val status: String = "valid",
     @SerialName("access_status") val accessStatus: String? = null,
@@ -119,7 +123,9 @@ data class ApproveCaregiverRequest(
     @SerialName("action") val action: String = "approve",
     @SerialName("can_view_care_plan") val canViewCarePlan: Boolean = true,
     @SerialName("can_receive_summaries") val canReceiveSummaries: Boolean = true,
-    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false
+    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false,
+    @SerialName("can_view_health_observations") val canViewHealthObservations: Boolean = false,
+    @SerialName("can_assist_appointments") val canAssistAppointments: Boolean = false
 )
 
 /**
@@ -149,9 +155,11 @@ data class CaregiverRelationshipData(
     @SerialName("caregiver_user_id") val caregiverUserId: Int = 0,
     @SerialName("access_status") val accessStatus: String = "pending",
     @SerialName("relationship_type") val relationshipType: String = "Primary Family Member / Caregiver",
-    @SerialName("can_view_care_plan") val canViewCarePlan: Boolean = true,
-    @SerialName("can_receive_summaries") val canReceiveSummaries: Boolean = true,
-    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false,
+    @SerialName("can_view_care_plan") @Serializable(with = FlexibleBooleanSerializer::class) val canViewCarePlan: Boolean = true,
+    @SerialName("can_receive_summaries") @Serializable(with = FlexibleBooleanSerializer::class) val canReceiveSummaries: Boolean = true,
+    @SerialName("can_edit_assistance") @Serializable(with = FlexibleBooleanSerializer::class) val canEditAssistance: Boolean = false,
+    @SerialName("can_view_health_observations") @Serializable(with = FlexibleBooleanSerializer::class) val canViewHealthObservations: Boolean = false,
+    @SerialName("can_assist_appointments") @Serializable(with = FlexibleBooleanSerializer::class) val canAssistAppointments: Boolean = false,
     @SerialName("caregiver_name") val caregiverName: String? = null,
     @SerialName("caregiver_email") val caregiverEmail: String? = null,
     @SerialName("contact_number") val contactNumber: String? = null,
@@ -171,7 +179,49 @@ data class CaregiverRelationshipData(
 data class CareCircleData(
     @SerialName("connected_caregivers") val connectedCaregivers: List<CaregiverRelationshipData> = emptyList(),
     @SerialName("pending_requests") val pendingRequests: List<CaregiverRelationshipData> = emptyList(),
-    @SerialName("active_invitations") val activeInvitations: List<CaregiverInvitationResponseData> = emptyList()
+    @SerialName("active_invitations") val activeInvitations: List<CaregiverInvitationResponseData> = emptyList(),
+    @SerialName("invitation_history") val invitationHistory: List<CaregiverInvitationResponseData> = emptyList(),
+    @SerialName("connected_professionals") val connectedProfessionals: List<ProfessionalAccessItemData> = emptyList(),
+    @SerialName("pending_professionals") val pendingProfessionals: List<PendingProfessionalItemData> = emptyList()
+)
+
+@Serializable
+data class PendingProfessionalItemData(
+    @SerialName("access_id") val accessId: Int = 0,
+    @SerialName("professional_user_id") val professionalUserId: Int = 0,
+    @SerialName("professional_name") val professionalName: String? = null,
+    @SerialName("clinical_scope") val clinicalScope: String = "",
+    @SerialName("specialty") val specialty: String? = null,
+    @SerialName("institution_name") val institutionName: String? = null,
+    @SerialName("verification_status") val verificationStatus: String = "not_submitted",
+    @SerialName("access_status") val accessStatus: String = "pending"
+)
+
+@Serializable
+data class IncomingInvitationsListData(
+    @SerialName("invitations") val invitations: List<InvitationPreviewData> = emptyList(),
+    @SerialName("total_count") val totalCount: Int = 0
+)
+
+/**
+ * Representation of an authorized healthcare professional connected to the patient.
+ */
+@Serializable
+data class ProfessionalAccessItemData(
+    @SerialName("access_id") val accessId: Int = 0,
+    @SerialName("professional_user_id") val professionalUserId: Int = 0,
+    @SerialName("professional_name") val professionalName: String? = null,
+    @SerialName("professional_email") val professionalEmail: String? = null,
+    @SerialName("clinical_scope") val clinicalScope: String = "Physical Therapy & Respiratory Monitoring",
+    @SerialName("council_jurisdiction") val councilJurisdiction: String? = null,
+    @SerialName("registration_number") val registrationNumber: String? = null,
+    @SerialName("verification_status") val verificationStatus: String = "verified",
+    @SerialName("current_designation") val currentDesignation: String? = null,
+    @SerialName("hospital_affiliation") val hospitalAffiliation: String? = null,
+    @SerialName("clinical_specialization") val clinicalSpecialization: String? = null,
+    @SerialName("clinical_notes_access") @Serializable(with = FlexibleBooleanSerializer::class) val clinicalNotesAccess: Boolean = false,
+    @SerialName("care_plan_manage_access") @Serializable(with = FlexibleBooleanSerializer::class) val carePlanManageAccess: Boolean = false,
+    @SerialName("authorized_at") val authorizedAt: String? = null
 )
 
 /**
@@ -190,9 +240,9 @@ data class CaregiverPatientSummaryData(
 
 @Serializable
 data class CaregiverPermissionsData(
-    @SerialName("can_view_care_plan") val canViewCarePlan: Boolean = false,
-    @SerialName("can_receive_summaries") val canReceiveSummaries: Boolean = false,
-    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false
+    @SerialName("can_view_care_plan") @Serializable(with = FlexibleBooleanSerializer::class) val canViewCarePlan: Boolean = false,
+    @SerialName("can_receive_summaries") @Serializable(with = FlexibleBooleanSerializer::class) val canReceiveSummaries: Boolean = false,
+    @SerialName("can_edit_assistance") @Serializable(with = FlexibleBooleanSerializer::class) val canEditAssistance: Boolean = false
 )
 
 @Serializable
@@ -209,9 +259,9 @@ data class CaregiverPatientItemData(
     @SerialName("relationship_id") val relationshipId: Int = 0,
     @SerialName("access_status") val accessStatus: String = "approved",
     @SerialName("relationship_type") val relationshipType: String = "",
-    @SerialName("can_view_care_plan") val canViewCarePlan: Boolean = false,
-    @SerialName("can_receive_summaries") val canReceiveSummaries: Boolean = false,
-    @SerialName("can_edit_assistance") val canEditAssistance: Boolean = false,
+    @SerialName("can_view_care_plan") @Serializable(with = FlexibleBooleanSerializer::class) val canViewCarePlan: Boolean = false,
+    @SerialName("can_receive_summaries") @Serializable(with = FlexibleBooleanSerializer::class) val canReceiveSummaries: Boolean = false,
+    @SerialName("can_edit_assistance") @Serializable(with = FlexibleBooleanSerializer::class) val canEditAssistance: Boolean = false,
     @SerialName("patient_user_id") val patientUserId: Int = 0,
     @SerialName("patient_name") val patientName: String = "",
     @SerialName("patient_email") val patientEmail: String? = null,

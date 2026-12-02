@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.smamove.android.core.accessibility.AccessibilityPreferencesRepository
@@ -39,17 +40,23 @@ val LocalAccessibilityRepo = staticCompositionLocalOf<AccessibilityPreferencesRe
 }
 
 /**
- * CalmCare 2.0 specialized semantic tokens for screens and custom components.
+ * CalmCare 3.0 specialized semantic tokens for screens and custom components.
  */
 data class CalmCareColors(
     val deepOcean: Color = CalmDeepOcean,
+    val premiumTeal: Color = CalmPremiumTeal,
+    val mint: Color = CalmMint,
+    val softMint: Color = CalmSoftMint,
     val mutedSage: Color = CalmMutedSage,
     val warmIvory: Color = CalmWarmIvory,
     val softMist: Color = CalmSoftMist,
     val slateInk: Color = CalmSlateInk,
     val gentleBlue: Color = CalmGentleBlue,
+    val softLavender: Color = CalmSoftLavender,
     val glassFill: Color = CalmGlassFillLight,
     val glassBorder: Color = CalmGlassBorderLight,
+    val heroGradient: Brush = CalmHeroGradient,
+    val secondaryGradient: Brush = CalmSecondaryGradient,
     val isDark: Boolean = false
 )
 
@@ -63,10 +70,10 @@ private const val KEY_DARK_MODE = "dark_mode"
 private val LightColorScheme = lightColorScheme(
     primary = CalmDeepOcean,
     onPrimary = Color.White,
-    primaryContainer = CalmSoftMist,
+    primaryContainer = CalmSoftMint,
     onPrimaryContainer = CalmDeepOcean,
-    secondary = CalmMutedSage,
-    onSecondary = CalmSlateInk,
+    secondary = CalmPremiumTeal,
+    onSecondary = Color.White,
     secondaryContainer = CalmSoftTeal,
     onSecondaryContainer = CalmSlateInk,
     tertiary = CalmGentleBlue,
@@ -111,26 +118,26 @@ private val HighContrastLightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = CalmMutedSage,
-    onPrimary = Color(0xFF0F323A),
-    primaryContainer = CalmTealDarkContainer,
-    onPrimaryContainer = CalmSoftMist,
-    secondary = CalmGentleBlue,
-    onSecondary = Color(0xFF14343B),
-    secondaryContainer = Color(0xFF283B40),
-    onSecondaryContainer = CalmSoftMist,
-    tertiary = Color(0xFFCBD6D8),
-    onTertiary = Color(0xFF233235),
-    tertiaryContainer = Color(0xFF384649),
-    onTertiaryContainer = Color(0xFFE2E9EA),
-    background = Color(0xFF172023),
-    onBackground = Color(0xFFE2E9EA),
-    surface = Color(0xFF1D282C),
-    onSurface = Color(0xFFE2E9EA),
-    surfaceVariant = Color(0xFF263337),
-    onSurfaceVariant = Color(0xFFBCC8CA),
-    outline = Color(0xFF7A8D91),
-    outlineVariant = Color(0xFF3B484C),
+    primary = CalmMint,
+    onPrimary = Color(0xFF092925),
+    primaryContainer = Color(0xFF174743),
+    onPrimaryContainer = Color(0xFFD6F5EE),
+    secondary = CalmPremiumTeal,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF1F3539),
+    onSecondaryContainer = CalmMint,
+    tertiary = CalmGentleBlue,
+    onTertiary = Color(0xFF142930),
+    tertiaryContainer = Color(0xFF233940),
+    onTertiaryContainer = CalmSoftLavender,
+    background = CalmDarkBackground,
+    onBackground = Color(0xFFE5EEEF),
+    surface = CalmDarkSurface,
+    onSurface = Color(0xFFE5EEEF),
+    surfaceVariant = CalmDarkSurfaceVariant,
+    onSurfaceVariant = Color(0xFFB0C4C7),
+    outline = CalmDarkOutline,
+    outlineVariant = CalmDarkOutlineVariant,
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005)
 )
@@ -212,26 +219,42 @@ fun SMAAndroidTheme(
     val calmCareColors = remember(selectedDark, accessibilityState.highContrast) {
         if (selectedDark) {
             CalmCareColors(
-                deepOcean = CalmMutedSage,
+                deepOcean = CalmMint,
+                premiumTeal = CalmPremiumTeal,
+                mint = CalmMint,
+                softMint = Color(0xFF1B3639),
                 mutedSage = CalmGentleBlue,
-                warmIvory = Color(0xFF172023),
-                softMist = Color(0xFF263337),
-                slateInk = Color(0xFFE2E9EA),
+                warmIvory = CalmDarkBackground,
+                softMist = CalmDarkSurfaceVariant,
+                slateInk = Color(0xFFE5EEEF),
                 gentleBlue = CalmGentleBlue,
+                softLavender = CalmSoftLavender,
                 glassFill = CalmGlassFillDark,
                 glassBorder = if (accessibilityState.highContrast) Color.White else CalmGlassBorderDark,
+                heroGradient = Brush.linearGradient(
+                    colors = listOf(Color(0xFF1B454B), Color(0xFF1A6B65))
+                ),
+                secondaryGradient = Brush.linearGradient(
+                    colors = listOf(Color(0xFF223A44), Color(0xFF333555))
+                ),
                 isDark = true
             )
         } else {
             CalmCareColors(
                 deepOcean = CalmDeepOcean,
+                premiumTeal = CalmPremiumTeal,
+                mint = CalmMint,
+                softMint = CalmSoftMint,
                 mutedSage = CalmMutedSage,
                 warmIvory = CalmWarmIvory,
                 softMist = CalmSoftMist,
                 slateInk = CalmSlateInk,
                 gentleBlue = CalmGentleBlue,
+                softLavender = CalmSoftLavender,
                 glassFill = if (accessibilityState.highContrast) Color.White else CalmGlassFillLight,
                 glassBorder = if (accessibilityState.highContrast) CalmSlateInk else CalmGlassBorderLight,
+                heroGradient = CalmHeroGradient,
+                secondaryGradient = CalmSecondaryGradient,
                 isDark = false
             )
         }

@@ -5,6 +5,7 @@ import com.smamove.android.core.network.ApiClient
 import com.smamove.android.core.network.ApiErrorParser
 import com.smamove.android.core.network.ApiService
 import com.smamove.android.core.network.NetworkResult
+import com.smamove.android.core.network.dto.HealthCheckData
 import com.smamove.android.core.network.dto.LoginData
 import com.smamove.android.core.network.dto.LoginRequest
 import com.smamove.android.core.network.dto.SignupRequest
@@ -38,6 +39,43 @@ class AuthRepository(
      * Observable session stream tracking generation epochs. Emits when sessions change or reset.
      */
     val sessionUpdates: StateFlow<Long> get() = SessionExpiryHandler.sessionEpochFlow
+
+    /**
+     * Verify care server availability and database connectivity via GET /api/health.php.
+     */
+    suspend fun checkHealth(): NetworkResult<HealthCheckData> {
+        return try {
+            val response = apiService.checkHealth()
+            if (response.success && response.data != null) {
+                val healthData = response.data
+                if (healthData.database != null && !healthData.database.connected) {
+                    NetworkResult.Error(
+                        message = "Care server is operational, but the database connection is currently unavailable.",
+                        statusCode = 503
+                    )
+                } else {
+                    NetworkResult.Success(healthData, response.message)
+                }
+            } else {
+                NetworkResult.Error(
+                    message = response.message.ifBlank { "Care server reported an unhealthy foundation state." }
+                )
+            }
+        } catch (e: HttpException) {
+            val parsed = e.response()?.let { ApiErrorParser.parseError(it) }
+            val message = when (e.code()) {
+                500, 502, 503, 504 -> parsed?.message ?: "Care server is currently unavailable (${e.code()}). Please try again shortly."
+                else -> parsed?.message ?: ApiErrorParser.getDefaultMessage(e.code())
+            }
+            NetworkResult.Error(
+                message = message,
+                statusCode = e.code(),
+                throwable = e
+            )
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
 
     /**
      * Authenticate against POST /api/auth/login.php.

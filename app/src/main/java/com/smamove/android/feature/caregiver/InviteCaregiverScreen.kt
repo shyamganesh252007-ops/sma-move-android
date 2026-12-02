@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smamove.android.ui.components.SmaGlassButton
 import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaSecondaryButton
@@ -28,10 +29,17 @@ import com.smamove.android.ui.theme.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InviteCaregiverScreen(
+    viewModel: CareCircleViewModel,
     onBack: () -> Unit,
     onInvitationSent: () -> Unit
 ) {
     val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.clearMessages()
+    }
+
     var name by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
     var relation by remember { mutableStateOf("Primary Family Member / Caregiver") }
@@ -251,29 +259,49 @@ fun InviteCaregiverScreen(
                 }
             }
 
+            // Backend Error Callout
+            if (!uiState.error.isNullOrBlank()) {
+                SmaInfoCallout(
+                    title = "Could Not Send Invitation",
+                    text = uiState.error!!,
+                    icon = Icons.Default.ErrorOutline,
+                    containerColor = ClinicalErrorContainer,
+                    contentColor = OnClinicalErrorContainer
+                )
+            }
+
             // Action
-            SmaPrimaryButton(
-                text = "Send Caregiver Invitation",
+            SmaGlassButton(
+                text = if (uiState.isLoading) "Sending Invitation..." else "Send Caregiver Invitation",
                 leadingIcon = Icons.AutoMirrored.Filled.Send,
+                isPrimary = true,
+                isLoading = uiState.isLoading,
+                enabled = !uiState.isLoading,
                 onClick = {
-                    if (name.isBlank() || contact.isBlank()) {
+                    val trimmedName = name.trim()
+                    val trimmedContact = contact.trim()
+                    if (trimmedName.isBlank() || trimmedContact.isBlank()) {
                         Toast.makeText(context, "Please enter caregiver name and contact details.", Toast.LENGTH_SHORT).show()
                     } else {
-                        CaregiverStore.addCaregiver(
-                            name = name,
-                            contact = contact,
-                            relation = relation,
+                        viewModel.createInvitation(
+                            caregiverName = trimmedName,
+                            caregiverContact = trimmedContact,
+                            relationshipType = relation,
                             canViewCarePlan = canViewCarePlan,
-                            canReceiveSummaries = canReceiveSummaries
+                            canReceiveSummaries = canReceiveSummaries,
+                            canEditAssistance = false,
+                            onSuccess = {
+                                Toast.makeText(context, "Invitation sent to $trimmedName.", Toast.LENGTH_SHORT).show()
+                                onInvitationSent()
+                            }
                         )
-                        Toast.makeText(context, "Invitation generated for $name (Demo).", Toast.LENGTH_SHORT).show()
-                        onInvitationSent()
                     }
                 }
             )
 
             SmaSecondaryButton(
                 text = "Cancel",
+                enabled = !uiState.isLoading,
                 onClick = onBack
             )
 

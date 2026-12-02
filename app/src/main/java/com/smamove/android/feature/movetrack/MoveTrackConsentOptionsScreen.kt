@@ -149,10 +149,11 @@ fun MoveTrackConsentOptionsScreen(
                 if (started) {
                     store.saveChoices(cameraOptIn = true, caregiverSharingOptIn = caregiverSharingOptIn)
                     if (viewModel != null) {
-                        viewModel.setCameraConsent(true)
                         viewModel.setCaregiverSharing(caregiverSharingOptIn)
-                        viewModel.initializeTrackingSession { _ ->
-                            safeNavigateToTracking()
+                        viewModel.setCameraConsent(true) { _ ->
+                            viewModel.initializeTrackingSession { _ ->
+                                safeNavigateToTracking()
+                            }
                         }
                     } else {
                         Toast.makeText(context, "Camera permission granted. Starting tracking.", Toast.LENGTH_SHORT).show()
@@ -445,10 +446,11 @@ fun MoveTrackConsentOptionsScreen(
                             if (started) {
                                 store.saveChoices(cameraOptIn = true, caregiverSharingOptIn = caregiverSharingOptIn)
                                 if (viewModel != null) {
-                                    viewModel.setCameraConsent(true)
                                     viewModel.setCaregiverSharing(caregiverSharingOptIn)
-                                    viewModel.initializeTrackingSession { _ ->
-                                        safeNavigateToTracking()
+                                    viewModel.setCameraConsent(true) { _ ->
+                                        viewModel.initializeTrackingSession { _ ->
+                                            safeNavigateToTracking()
+                                        }
                                     }
                                 } else {
                                     Toast.makeText(context, "Starting movement tracking session.", Toast.LENGTH_SHORT).show()

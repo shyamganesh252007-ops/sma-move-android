@@ -42,6 +42,7 @@ fun MedicalRecordsScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val localDocumentIds by viewModel.localDocumentIds.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<DocumentCategory?>(null) }
@@ -105,12 +106,15 @@ fun MedicalRecordsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(44.dp)
                                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -118,12 +122,12 @@ fun MedicalRecordsScreen(
                                     imageVector = Icons.Default.MedicalInformation,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Your Medical Records",
+                                    text = "Medical Records",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -131,23 +135,25 @@ fun MedicalRecordsScreen(
                                 )
                                 Text(
                                     text = docCountText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
 
                         SmaStatusChip(
                             text = "Private Space",
+                            icon = Icons.Default.Lock,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
 
                     Text(
-                        text = "Store, organise, and review SMA prescriptions, lab tests, and clinical summaries in one private space on your device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Review verified SMA prescriptions, lab reports, and clinical document metadata on your device.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                     )
                 }
             }
@@ -161,7 +167,7 @@ fun MedicalRecordsScreen(
                 },
                 placeholder = { Text("Search by document title or clinical notes...") },
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                    Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -174,12 +180,16 @@ fun MedicalRecordsScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = CalmShapes.Control,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = CalmBorder,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -188,8 +198,10 @@ fun MedicalRecordsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 FilterChip(
                     selected = selectedCategory == null,
@@ -197,11 +209,14 @@ fun MedicalRecordsScreen(
                         selectedCategory = null
                         viewModel.selectCategory(null)
                     },
-                    label = { Text("All Documents") },
-                    shape = RoundedCornerShape(12.dp),
+                    label = { Text("All Documents", maxLines = 1, softWrap = false) },
+                    shape = CalmShapes.Control,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
 
@@ -213,11 +228,14 @@ fun MedicalRecordsScreen(
                             selectedCategory = category
                             viewModel.selectCategory(category)
                         },
-                        label = { Text(category.displayName) },
-                        shape = RoundedCornerShape(12.dp),
+                        label = { Text(category.displayName, maxLines = 1, softWrap = false) },
+                        shape = CalmShapes.Control,
+                        modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                 }
@@ -254,7 +272,7 @@ fun MedicalRecordsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp)
+                                .padding(bottom = 80.dp)
                         ) {
                             BackendUnavailableCard(
                                 message = state.message,
@@ -269,7 +287,7 @@ fun MedicalRecordsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp)
+                                .padding(bottom = 80.dp)
                         ) {
                             EmptyRecordsCard(
                                 message = state.message,
@@ -283,7 +301,7 @@ fun MedicalRecordsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp)
+                                .padding(bottom = 80.dp)
                         ) {
                             ErrorCard(
                                 message = state.message,
@@ -298,9 +316,39 @@ fun MedicalRecordsScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(bottom = 80.dp)
                         ) {
+                            if (state.refreshWarning != null) {
+                                item {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = CalmShapes.CardSubtle,
+                                        color = CalmWarningContainer,
+                                        border = BorderStroke(1.dp, CalmWarning)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.SyncProblem,
+                                                contentDescription = null,
+                                                tint = CalmOnWarningContainer,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = state.refreshWarning,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = CalmOnWarningContainer
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             items(state.filteredDocuments, key = { it.id }) { document ->
                                 MedicalDocumentCard(
                                     document = document,
+                                    isSavedLocally = document.id in localDocumentIds,
                                     onClick = { selectedDocumentForDetails = document }
                                 )
                             }
@@ -324,8 +372,12 @@ fun MedicalRecordsScreen(
 
     // Document Details Dialog
     selectedDocumentForDetails?.let { doc ->
+        val localEntry = remember(doc.id, localDocumentIds) {
+            viewModel.getLocalDocumentEntry(doc.id)
+        }
         DocumentDetailsDialog(
             document = doc,
+            localDocumentEntry = localEntry,
             onDismiss = { selectedDocumentForDetails = null },
             onDeleteConfirmed = { docId ->
                 viewModel.deleteDocument(
@@ -346,6 +398,7 @@ fun MedicalRecordsScreen(
 @Composable
 private fun MedicalDocumentCard(
     document: MedicalDocumentDto,
+    isSavedLocally: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -398,11 +451,25 @@ private fun MedicalDocumentCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val friendlyFileName = DocumentNameFormatter.formatDisplayName(
+                    rawFileName = document.fileName,
+                    categoryLabel = document.resolvedCategory.displayName,
+                    dateHint = document.documentDate ?: document.uploadedAt
+                )
                 Text(
-                    text = "${document.fileName} • ${document.formattedSize}",
+                    text = "$friendlyFileName • ${document.formattedSize}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
+                if (isSavedLocally) {
+                    Spacer(Modifier.height(4.dp))
+                    SmaStatusChip(
+                        text = "Saved on Device (Local Only)",
+                        icon = Icons.Default.PhoneAndroid,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
 
             Icon(
@@ -422,20 +489,20 @@ private fun BackendUnavailableCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = CalmShapes.CardLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         border = BorderStroke(1.dp, CalmBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(48.dp)
                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -443,12 +510,12 @@ private fun BackendUnavailableCard(
                     imageVector = Icons.Default.CloudSync,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
 
             Text(
-                text = "Server Storage Pending (HTTP 404)",
+                text = "Clinical Vault Service Offline",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -456,14 +523,14 @@ private fun BackendUnavailableCard(
             )
 
             Text(
-                text = "The medical document vault endpoint is not yet active on the clinical server. In accordance with medical data integrity standards, no simulated or fabricated records are displayed.",
+                text = "The medical document repository is currently unreachable. In accordance with clinical data integrity standards, no simulated or unverified records are displayed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
             Text(
-                text = "You may safely test local document selection (SAF) and file format/size validation on this device using the button below.",
+                text = "On-device document selection (SAF) and clinical format/size validation (PDF, JPG, PNG up to 10 MB) remain fully functional.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
                 textAlign = TextAlign.Center
@@ -474,7 +541,7 @@ private fun BackendUnavailableCard(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 SmaPrimaryButton(
-                    text = "Select Document to Test Validation",
+                    text = "Test Local Document Selection & Validation",
                     leadingIcon = Icons.Default.UploadFile,
                     onClick = onUploadClicked,
                     modifier = Modifier.fillMaxWidth()
@@ -498,20 +565,20 @@ private fun EmptyRecordsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = CalmShapes.CardLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         border = BorderStroke(1.dp, CalmBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(48.dp)
                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -519,7 +586,7 @@ private fun EmptyRecordsCard(
                     imageVector = Icons.Default.FolderOpen,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
 
@@ -540,7 +607,8 @@ private fun EmptyRecordsCard(
             SmaPrimaryButton(
                 text = "Upload First Record",
                 leadingIcon = Icons.Default.UploadFile,
-                onClick = onUploadClicked
+                onClick = onUploadClicked,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -553,14 +621,14 @@ private fun ErrorCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = CalmShapes.CardLarge,
         colors = CardDefaults.cardColors(containerColor = ClinicalErrorContainer.copy(alpha = 0.3f)),
         border = BorderStroke(1.dp, ClinicalError.copy(alpha = 0.3f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -568,7 +636,7 @@ private fun ErrorCard(
                 imageVector = Icons.Default.ErrorOutline,
                 contentDescription = null,
                 tint = ClinicalError,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(32.dp)
             )
 
             Text(
@@ -588,7 +656,8 @@ private fun ErrorCard(
             SmaOutlinedButton(
                 text = "Retry",
                 leadingIcon = Icons.Default.Refresh,
-                onClick = onRetry
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

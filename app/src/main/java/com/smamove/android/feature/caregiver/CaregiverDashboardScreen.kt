@@ -67,6 +67,7 @@ fun CaregiverDashboardScreen(
 
     LaunchedEffect(caregiverId) {
         careCircleViewModel.loadCaregiverPatients()
+        careCircleViewModel.loadIncomingInvitations()
         if (caregiverId > 0) {
             avatarViewModel.syncFromCloud(caregiverId, "caregiver")
         }
@@ -76,6 +77,7 @@ fun CaregiverDashboardScreen(
     val selectedPatient = circleState.selectedPatient
     val patientSummary = circleState.selectedPatientSummary
     val tasks = circleState.selectedPatientTasks
+    var assistTargetTask by remember { mutableStateOf<com.smamove.android.core.network.dto.CareTaskData?>(null) }
 
     val completedCount = tasks.count { it.isTaskCompleted }
     val progress = if (tasks.isEmpty()) 0f else completedCount.toFloat() / tasks.size
@@ -101,6 +103,25 @@ fun CaregiverDashboardScreen(
                 title = "Caregiver Companion",
                 onOpenProfile = onSignOut
             )
+        },
+        bottomBar = {
+            SmaRoleBottomNavigationBar(
+                currentDestination = "patients",
+                destinations = listOf(
+                    Triple("patients", Icons.Default.Group, "Patients"),
+                    Triple("updates", Icons.Default.Notifications, "Updates"),
+                    Triple("connections", Icons.Default.PersonAdd, "Invitations"),
+                    Triple("logout", Icons.AutoMirrored.Filled.Logout, "Sign Out")
+                ),
+                onNavigate = { dest ->
+                    when (dest) {
+                        "patients" -> Unit
+                        "updates" -> onOpenSharedUpdates()
+                        "connections" -> onOpenManageCaregivers()
+                        "logout" -> onSignOut()
+                    }
+                }
+            )
         }
     ) { padding ->
         SmaAnimatedCard(modifier = Modifier.fillMaxSize()) {
@@ -112,6 +133,22 @@ fun CaregiverDashboardScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+            circleState.error?.let { errMsg ->
+                SmaInfoCallout(
+                    title = "Unable to Sync Caregiver Data",
+                    text = errMsg,
+                    icon = Icons.Default.ErrorOutline,
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+                SmaOutlinedButton(
+                    text = "Retry",
+                    onClick = {
+                        careCircleViewModel.loadCaregiverPatients()
+                        careCircleViewModel.loadIncomingInvitations()
+                    }
+                )
+            }
             // 0. Caregiver Companion Account Card
             CalmGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
@@ -169,6 +206,77 @@ fun CaregiverDashboardScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
                             )
+                        }
+                    }
+                }
+            }
+
+            // Incoming Caregiver Invitations addressed to this account
+            if (circleState.incomingInvitations.isNotEmpty()) {
+                SmaSectionHeader(
+                    title = "Incoming Invitations (${circleState.incomingInvitations.size})",
+                    subtitle = "Patient invitations addressed to you"
+                )
+                circleState.incomingInvitations.forEach { inv ->
+                    SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = inv.patientName.ifBlank { "Patient Invitation" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = inv.relationshipType,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                SmaStatusChip(
+                                    text = "Pending",
+                                    containerColor = CalmWarningContainer,
+                                    contentColor = CalmOnWarningContainer
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SmaOutlinedButton(
+                                    text = "Decline",
+                                    onClick = {
+                                        careCircleViewModel.declineInvitation(
+                                            code = inv.invitationCode,
+                                            onSuccess = {
+                                                careCircleViewModel.loadIncomingInvitations()
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SmaGlassButton(
+                                    text = "Accept",
+                                    isPrimary = true,
+                                    onClick = {
+                                        careCircleViewModel.acceptInvitation(
+                                            code = inv.invitationCode,
+                                            onSuccess = {
+                                                careCircleViewModel.loadIncomingInvitations()
+                                                careCircleViewModel.loadCaregiverPatients()
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
@@ -568,7 +676,7 @@ fun CaregiverDashboardScreen(
                                     )
                                 } else if (selectedPatient.canEditAssistance) {
                                     OutlinedButton(
-                                        onClick = { onOpenTaskDetails(task.id) },
+                                        onClick = { assistTargetTask = task },
                                         modifier = Modifier.heightIn(min = 48.dp),
                                         shape = CalmShapes.Control
                                     ) {
@@ -655,6 +763,71 @@ fun CaregiverDashboardScreen(
             fullName = caregiverName,
             viewModel = avatarViewModel,
             onDismiss = { showProfilePictureSheet = false }
+        )
+    }
+
+    val activeTask = assistTargetTask
+    if (activeTask != null && selectedPatient != null && selectedPatient.canEditAssistance) {
+        AlertDialog(
+            onDismissRequest = { assistTargetTask = null },
+            title = {
+                Text(
+                    text = "Assist with Care Task",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = activeTask.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Patient: ${selectedPatient.patientName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val scheduleInfo = listOfNotNull(
+                        activeTask.scheduledTime?.takeIf { it.isNotBlank() },
+                        activeTask.durationText?.takeIf { it.isNotBlank() },
+                        activeTask.category?.takeIf { it.isNotBlank() }
+                    ).joinToString(" • ")
+                    if (scheduleInfo.isNotBlank()) {
+                        Text(
+                            text = scheduleInfo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (!activeTask.instructions.isNullOrBlank()) {
+                        Text(
+                            text = activeTask.instructions,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        careCircleViewModel.assistPatientTask(
+                            patientId = selectedPatient.patientId,
+                            taskId = activeTask.id,
+                            isCompleted = true,
+                            onSuccess = { assistTargetTask = null }
+                        )
+                    },
+                    enabled = !circleState.isLoading
+                ) {
+                    Text("Mark Completed")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { assistTargetTask = null }) {
+                    Text("Close")
+                }
+            }
         )
     }
 }

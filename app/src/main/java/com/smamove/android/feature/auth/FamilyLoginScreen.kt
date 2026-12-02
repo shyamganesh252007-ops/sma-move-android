@@ -297,7 +297,7 @@ fun FamilyLoginScreen(
                                 onDone = {
                                     focusManager.clearFocus()
                                     if (email.isNotBlank() && password.isNotBlank()) {
-                                        viewModel.submitLogin(email.trim(), password)
+                                        viewModel.submitLogin(email.trim(), password, expectedRole = "caregiver")
                                     }
                                 }
                             ),

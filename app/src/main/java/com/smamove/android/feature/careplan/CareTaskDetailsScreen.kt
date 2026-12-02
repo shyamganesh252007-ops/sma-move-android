@@ -31,15 +31,27 @@ fun CareTaskDetailsScreen(
     viewModel: CarePlanViewModel,
     onBack: () -> Unit
 ) {
-    val task = viewModel.getTask(taskId) ?: viewModel.tasks.firstOrNull()
+    val task = viewModel.getTask(taskId)
     val colors = MaterialTheme.colorScheme
 
     if (task == null) {
-        Box(
-            modifier = Modifier.fillMaxSize().background(colors.background),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Task not found.", color = colors.onBackground)
+        Scaffold(
+            containerColor = colors.background,
+            topBar = {
+                SmaTopAppBar(
+                    title = "Care Task Details",
+                    onBack = onBack
+                )
+            }
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Task not found.", color = colors.onBackground)
+            }
         }
         return
     }

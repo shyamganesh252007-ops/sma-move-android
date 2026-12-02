@@ -27,15 +27,25 @@ android {
             "API_BASE_URL",
             "\"http://10.0.2.2/sma-move-backend/api/\""
         )
+        buildConfigField(
+            "String",
+            "EMULATOR_API_BASE_URL",
+            "\"http://10.0.2.2/sma-move-backend/api/\""
+        )
     }
 
     buildTypes {
         debug {
-            // Physical OnePlus connected to SIMATS Wi-Fi
+            // Physical OnePlus connected to SIMATS Wi-Fi (Lab PC: 172.23.52.48)
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://172.23.51.176/sma-move-backend/api/\""
+                "\"http://172.23.52.48/sma-move-backend/api/\""
+            )
+            buildConfigField(
+                "String",
+                "EMULATOR_API_BASE_URL",
+                "\"http://10.0.2.2/sma-move-backend/api/\""
             )
         }
 
@@ -44,6 +54,11 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
+                "\"https://api.smamove.org/api/\""
+            )
+            buildConfigField(
+                "String",
+                "EMULATOR_API_BASE_URL",
                 "\"https://api.smamove.org/api/\""
             )
 
@@ -113,6 +128,9 @@ dependencies {
 
     // MediaPipe Tasks Vision
     implementation(libs.mediapipe.tasks.vision)
+
+    // Google ML Kit Text Recognition (on-device Latin script)
+    implementation(libs.mlkit.text.recognition)
 
     // Unit testing
     testImplementation(libs.junit)

@@ -17,10 +17,56 @@ object ApiConfig {
 
     /**
      * Get the active base URL ensuring a trailing slash for Retrofit.
+     *
+     * In Debug builds:
+     * - Returns emulator loopback (http://10.0.2.2/sma-move-backend/api/) when running on an emulator.
+     * - Returns lab development PC (http://172.23.52.48/sma-move-backend/api/) when running on a physical device.
+     *
+     * In Release builds:
+     * - Strictly returns the production URL (https://api.smamove.org/api/).
      */
     fun getBaseUrl(): String {
-        val rawUrl = customBaseUrl ?: BuildConfig.API_BASE_URL
+        if (!customBaseUrl.isNullOrBlank()) {
+            return normalizeBaseUrl(customBaseUrl!!)
+        }
+
+        val rawUrl = if (BuildConfig.DEBUG && isRunningOnEmulator()) {
+            BuildConfig.EMULATOR_API_BASE_URL
+        } else {
+            BuildConfig.API_BASE_URL
+        }
         return normalizeBaseUrl(rawUrl)
+    }
+
+    /**
+     * Safe heuristic detection of Android emulator environments.
+     * Evaluates hardware and build fingerprint properties without throwing exceptions,
+     * maintaining compatibility with both Android runtimes and JVM unit test runners.
+     */
+    fun isRunningOnEmulator(): Boolean {
+        return try {
+            val fingerprint = android.os.Build.FINGERPRINT ?: ""
+            val model = android.os.Build.MODEL ?: ""
+            val manufacturer = android.os.Build.MANUFACTURER ?: ""
+            val brand = android.os.Build.BRAND ?: ""
+            val device = android.os.Build.DEVICE ?: ""
+            val product = android.os.Build.PRODUCT ?: ""
+            val hardware = android.os.Build.HARDWARE ?: ""
+
+            fingerprint.startsWith("generic")
+                    || fingerprint.startsWith("unknown")
+                    || model.contains("google_sdk", ignoreCase = true)
+                    || model.contains("Emulator", ignoreCase = true)
+                    || model.contains("Android SDK built for x86", ignoreCase = true)
+                    || manufacturer.contains("Genymotion", ignoreCase = true)
+                    || (brand.startsWith("generic") && device.startsWith("generic"))
+                    || product.contains("sdk_gphone", ignoreCase = true)
+                    || product.contains("google_sdk", ignoreCase = true)
+                    || hardware.contains("goldfish", ignoreCase = true)
+                    || hardware.contains("ranchu", ignoreCase = true)
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     /**

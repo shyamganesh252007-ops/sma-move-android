@@ -23,6 +23,7 @@
         <domain includeSubdomains="true">127.0.0.1</domain>
 
         <!-- Saveetha College Lab PC (XAMPP backend) — debug only -->
+        <domain includeSubdomains="true">172.23.52.48</domain>
         <domain includeSubdomains="true">172.23.51.176</domain>
 
     </domain-config>

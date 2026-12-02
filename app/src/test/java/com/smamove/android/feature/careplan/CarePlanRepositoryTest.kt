@@ -306,6 +306,9 @@ class CarePlanRepositoryTest {
     // =========================================================================
 
     private class FakeCarePlanApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var shouldFailWithNetworkError = false
         var toggleCallCount = 0
         var lastToggleTaskId: Int? = null

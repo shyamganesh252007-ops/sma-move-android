@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -26,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,8 +40,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.smamove.android.ui.theme.*
 
 // ============================================================
@@ -195,54 +199,52 @@ fun SmaTopAppBar(
 enum class SmaNavDestination {
     HOME,
     CARE_PLAN,
-    WELLBEING,
+    HEALTH,
     PROFILE
 }
 
 // ============================================================
-// FLOATING LIQUID PATIENT NAVIGATION
+// FLOATING LIQUID ROLE BOTTOM NAVIGATION
 // ============================================================
 
 @Composable
-fun SmaBottomNavigationBar(
-    currentDestination: SmaNavDestination,
-    onNavigate: (SmaNavDestination) -> Unit
+fun <T> SmaRoleBottomNavigationBar(
+    currentDestination: T,
+    destinations: List<Triple<T, ImageVector, String>>,
+    onNavigate: (T) -> Unit
 ) {
     val accessibility = LocalSmaAccessibility.current
     val isReducedMotion = rememberSmaReducedMotion()
     val calmColors = CalmTheme.colors
 
-    val destinations = listOf(
-        Triple(SmaNavDestination.HOME, Icons.Default.Home, "Home"),
-        Triple(SmaNavDestination.CARE_PLAN, Icons.AutoMirrored.Filled.Assignment, "Care plan"),
-        Triple(SmaNavDestination.WELLBEING, Icons.Default.Favorite, "Wellbeing"),
-        Triple(SmaNavDestination.PROFILE, Icons.Default.AccountCircle, "Profile")
-    )
-
     val selectedIndex = destinations.indexOfFirst { it.first == currentDestination }.coerceAtLeast(0)
-    val barHeight = if (accessibility.generousTouchTargets) 84.dp else 74.dp
+    val barHeight = if (accessibility.generousTouchTargets) 82.dp else 70.dp
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .height(barHeight),
-        shape = CalmShapes.Navigation,
+        shape = RoundedCornerShape(32.dp),
         color = if (accessibility.highContrast) {
             MaterialTheme.colorScheme.surface
+        } else if (calmColors.isDark) {
+            CalmDarkSurface
         } else {
-            calmColors.glassFill
+            Color.White
         },
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = if (accessibility.highContrast) 2.dp else 8.dp,
+        shadowElevation = if (accessibility.highContrast) 2.dp else 10.dp,
         tonalElevation = 2.dp,
         border = BorderStroke(
             width = if (accessibility.highContrast) 2.dp else 1.dp,
             color = if (accessibility.highContrast) {
                 MaterialTheme.colorScheme.outline
+            } else if (calmColors.isDark) {
+                CalmDarkOutlineVariant
             } else {
-                calmColors.glassBorder
+                CalmBorderSubtle
             }
         )
     ) {
@@ -252,7 +254,8 @@ fun SmaBottomNavigationBar(
                 .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             val totalWidth = maxWidth
-            val itemWidth = totalWidth / 4
+            val itemCount = destinations.size.coerceAtLeast(1)
+            val itemWidth = totalWidth / itemCount
 
             // Floating Liquid Selection Capsule Indicator
             val targetOffset = itemWidth * selectedIndex
@@ -275,22 +278,26 @@ fun SmaBottomNavigationBar(
                     .offset(x = animatedOffset)
                     .width(itemWidth)
                     .fillMaxHeight()
-                    .clip(CalmShapes.Selection)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(
                         if (accessibility.highContrast) {
                             MaterialTheme.colorScheme.primaryContainer
+                        } else if (calmColors.isDark) {
+                            Color(0xFF1B383C)
                         } else {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f)
+                            CalmSoftMint
                         }
                     )
                     .border(
                         width = if (accessibility.highContrast) 2.dp else 1.dp,
                         color = if (accessibility.highContrast) {
                             MaterialTheme.colorScheme.primary
+                        } else if (calmColors.isDark) {
+                            CalmMint.copy(alpha = 0.35f)
                         } else {
-                            calmColors.deepOcean.copy(alpha = 0.20f)
+                            CalmPremiumTeal.copy(alpha = 0.20f)
                         },
-                        shape = CalmShapes.Selection
+                        shape = RoundedCornerShape(24.dp)
                     )
             )
 
@@ -317,9 +324,9 @@ fun SmaBottomNavigationBar(
 
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                            if (calmColors.isDark) CalmMint else CalmPremiumTeal
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            if (calmColors.isDark) Color(0xFF88A0A4) else CalmSecondaryText
                         },
                         animationSpec = if (isReducedMotion) {
                             snap()
@@ -333,7 +340,7 @@ fun SmaBottomNavigationBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(CalmShapes.Selection)
+                            .clip(RoundedCornerShape(24.dp))
                             .focusable()
                             .clickable(
                                 role = Role.Tab,
@@ -349,7 +356,7 @@ fun SmaBottomNavigationBar(
                                 this.selected = isSelected
                                 stateDescription = if (isSelected) "Selected" else "Not selected"
                             }
-                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -358,7 +365,7 @@ fun SmaBottomNavigationBar(
                             contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(22.dp)
                                 .graphicsLayer {
                                     scaleX = iconScale
                                     scaleY = iconScale
@@ -374,6 +381,165 @@ fun SmaBottomNavigationBar(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SmaBottomNavigationBar(
+    currentDestination: SmaNavDestination,
+    onNavigate: (SmaNavDestination) -> Unit
+) {
+    val destinations = listOf(
+        Triple(SmaNavDestination.HOME, Icons.Default.Home, "Home"),
+        Triple(SmaNavDestination.CARE_PLAN, Icons.AutoMirrored.Filled.Assignment, "Care Plan"),
+        Triple(SmaNavDestination.HEALTH, Icons.Default.HealthAndSafety, "Health"),
+        Triple(SmaNavDestination.PROFILE, Icons.Default.AccountCircle, "Profile")
+    )
+    SmaRoleBottomNavigationBar(
+        currentDestination = currentDestination,
+        destinations = destinations,
+        onNavigate = onNavigate
+    )
+}
+
+// ============================================================
+// SIGNATURE HERO CARD
+// ============================================================
+
+@Composable
+fun SmaHeroCard(
+    modifier: Modifier = Modifier,
+    tag: String? = "CALMCARE 3.0",
+    title: String,
+    subtitle: String,
+    icon: ImageVector = Icons.Default.Favorite,
+    badgeText: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
+    val calmColors = CalmTheme.colors
+    val accessibility = LocalSmaAccessibility.current
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = CalmShapes.CardLarge,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (accessibility.highContrast) {
+                        SolidColor(MaterialTheme.colorScheme.primaryContainer)
+                    } else {
+                        calmColors.heroGradient
+                    }
+                )
+                .then(
+                    if (onActionClick != null) {
+                        Modifier.clickable(onClick = onActionClick)
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(22.dp)
+        ) {
+            // Elegant background depth rings
+            Box(
+                modifier = Modifier
+                    .size(180.dp)
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 40.dp, y = 20.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+            )
+            Box(
+                modifier = Modifier
+                    .size(130.dp)
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 10.dp, y = 20.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.09f))
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!tag.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = tag.uppercase(),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        lineHeight = 30.sp
+                    )
+
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.88f),
+                        lineHeight = 20.sp
+                    )
+
+                    if (!badgeText.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(CalmMint, CircleShape)
+                            )
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(34.dp)
+                    )
                 }
             }
         }
@@ -442,7 +608,9 @@ fun SmaStatusChip(
             text = text,
             color = contentColor,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -689,7 +857,7 @@ fun SmaOutlinedButton(
 }
 
 // ============================================================
-// CALMCARE 2.0 GLASS BUTTON
+// CALMCARE 3.0 GLASS BUTTON, CHIP & INPUT
 // ============================================================
 
 @Composable
@@ -698,33 +866,48 @@ fun SmaGlassButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
+    isPrimary: Boolean = false,
     leadingIcon: ImageVector? = null
 ) {
     val accessibility = LocalSmaAccessibility.current
     val calmColors = CalmTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val strokeWidth = if (accessibility.highContrast) 2.dp else 1.dp
-    val strokeColor = if (accessibility.highContrast) {
-        MaterialTheme.colorScheme.outline
-    } else {
-        calmColors.glassBorder
+    val strokeColor = when {
+        accessibility.highContrast -> MaterialTheme.colorScheme.outline
+        isPrimary -> CalmPremiumTeal
+        else -> calmColors.glassBorder
+    }
+    val containerColor = when {
+        accessibility.highContrast && isPrimary -> MaterialTheme.colorScheme.primary
+        accessibility.highContrast -> MaterialTheme.colorScheme.surface
+        isPrimary -> CalmPremiumTeal
+        else -> calmColors.glassFill
+    }
+    val contentColor = when {
+        isPrimary -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
     }
 
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = enabled && !isLoading,
         interactionSource = interactionSource,
         modifier = modifier
             .calmPressScale(interactionSource)
             .fillMaxWidth()
             .heightIn(min = accessibility.buttonMinHeightDp.dp.coerceAtLeast(48.dp))
             .focusable()
-            .semantics { role = Role.Button },
+            .semantics {
+                role = Role.Button
+                contentDescription = if (isLoading) "$text, loading" else text
+            },
         shape = CalmShapes.Control,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (accessibility.highContrast) MaterialTheme.colorScheme.surface else calmColors.glassFill,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
             disabledContentColor = MaterialTheme.colorScheme.outline
         ),
         border = BorderStroke(strokeWidth, strokeColor)
@@ -733,11 +916,17 @@ fun SmaGlassButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (leadingIcon != null) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = contentColor
+                )
+            } else if (leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (isPrimary) Color.White else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -745,7 +934,190 @@ fun SmaGlassButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun SmaGlassChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null
+) {
+    val accessibility = LocalSmaAccessibility.current
+    val calmColors = CalmTheme.colors
+    val isReducedMotion = rememberSmaReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val targetContainer = when {
+        accessibility.highContrast && selected -> MaterialTheme.colorScheme.primaryContainer
+        accessibility.highContrast -> MaterialTheme.colorScheme.surface
+        selected && calmColors.isDark -> Color(0xFF1B383C)
+        selected -> CalmSoftMint
+        calmColors.isDark -> CalmDarkSurfaceVariant.copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.85f)
+    }
+    val targetBorder = when {
+        accessibility.highContrast && selected -> MaterialTheme.colorScheme.primary
+        accessibility.highContrast -> MaterialTheme.colorScheme.outline
+        selected && calmColors.isDark -> CalmMint
+        selected -> CalmPremiumTeal
+        calmColors.isDark -> CalmDarkOutline
+        else -> CalmBorder
+    }
+    val targetContent = when {
+        accessibility.highContrast && selected -> MaterialTheme.colorScheme.onPrimaryContainer
+        selected && calmColors.isDark -> CalmMint
+        selected -> CalmDeepOcean
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val containerColor by animateColorAsState(
+        targetValue = targetContainer,
+        animationSpec = if (isReducedMotion) snap() else tween(durationMillis = SmaMotion.SELECTION),
+        label = "GlassChipContainer"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = targetBorder,
+        animationSpec = if (isReducedMotion) snap() else tween(durationMillis = SmaMotion.SELECTION),
+        label = "GlassChipBorder"
+    )
+
+    Surface(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .calmPressScale(interactionSource)
+            .clip(CalmShapes.Chip)
+            .focusable()
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .semantics {
+                this.role = Role.Tab
+                this.selected = selected
+                contentDescription = text
+                stateDescription = if (selected) "Selected" else "Not selected"
+            },
+        shape = CalmShapes.Chip,
+        color = containerColor,
+        contentColor = targetContent,
+        border = BorderStroke(
+            width = if (selected || accessibility.highContrast) 1.5.dp else 1.dp,
+            color = borderColor
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = targetContent,
+                    modifier = Modifier.size(16.dp)
+                )
+            } else if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = targetContent,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun SmaGlassInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    helperText: String? = null,
+    errorText: String? = null,
+    leadingIcon: ImageVector? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None
+) {
+    val calmColors = CalmTheme.colors
+    val colors = MaterialTheme.colorScheme
+    val isError = !errorText.isNullOrBlank()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            placeholder = placeholder?.let { { Text(it) } },
+            leadingIcon = leadingIcon?.let {
+                {
+                    Icon(
+                        imageVector = it,
+                        contentDescription = null,
+                        tint = if (isError) colors.error else colors.primary
+                    )
+                }
+            },
+            trailingIcon = trailingIcon,
+            singleLine = singleLine,
+            minLines = minLines,
+            enabled = enabled,
+            isError = isError,
+            keyboardOptions = keyboardOptions,
+            visualTransformation = visualTransformation,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+            shape = CalmShapes.Control,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = if (calmColors.isDark) CalmDarkSurfaceVariant else CalmSoftMint.copy(alpha = 0.45f),
+                unfocusedContainerColor = if (calmColors.isDark) CalmDarkSurface else Color.White.copy(alpha = 0.80f),
+                focusedBorderColor = if (calmColors.isDark) CalmMint else CalmPremiumTeal,
+                unfocusedBorderColor = if (calmColors.isDark) CalmDarkOutline else CalmBorder,
+                errorBorderColor = colors.error
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (isError) {
+            Text(
+                text = errorText!!,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.error,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        } else if (!helperText.isNullOrBlank()) {
+            Text(
+                text = helperText,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
             )
         }
     }

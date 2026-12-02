@@ -56,6 +56,16 @@ import com.smamove.android.ui.theme.CalmTheme
 fun ProfessionalRegistrationScreen(
     onBack: () -> Unit,
     onProceedToDocuments: () -> Unit,
+    onCacheCredentials: (
+        professionCategory: String,
+        registrationNumber: String,
+        councilName: String,
+        stateJurisdiction: String,
+        nmrId: String,
+        hprId: String,
+        institutionName: String,
+        specialty: String
+    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
     viewModel: AuthViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -96,6 +106,16 @@ fun ProfessionalRegistrationScreen(
                 viewModel.submitLogin(email.trim(), password)
             } else if (uiState.user != null) {
                 viewModel.resetState()
+                onCacheCredentials(
+                    selectedCategory,
+                    registrationNumber.trim(),
+                    councilName.trim(),
+                    stateJurisdiction.trim(),
+                    nmrId.trim(),
+                    hprId.trim(),
+                    hospital.trim(),
+                    selectedSpecialty.trim()
+                )
                 Toast.makeText(context, "Clinical account created. Please proceed to upload verification documents.", Toast.LENGTH_LONG).show()
                 onProceedToDocuments()
             }

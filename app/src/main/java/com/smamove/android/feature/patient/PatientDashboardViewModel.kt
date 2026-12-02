@@ -103,6 +103,13 @@ class PatientDashboardViewModel(
     fun refresh() {
         loadDashboard(forceRefresh = true)
     }
+
+    fun clearInMemorySession() {
+        activeJob?.cancel()
+        activeJob = null
+        isFetching = false
+        _uiState.value = PatientDashboardUiState.Loading
+    }
 }
 
 /**

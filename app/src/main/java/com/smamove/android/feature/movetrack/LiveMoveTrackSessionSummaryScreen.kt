@@ -135,32 +135,43 @@ fun LiveMoveTrackSessionSummaryScreen(
                             color = colors.onSurface
                         )
 
-                        if (isServerSynced) {
-                            SmaStatusChip(
-                                text = "BACKEND SYNCED",
-                                icon = Icons.Default.CloudDone,
-                                containerColor = CalmSuccessContainer,
-                                contentColor = CalmOnSuccessContainer
-                            )
-                        } else {
-                            val isQueued = syncNote?.contains("queued", ignoreCase = true) == true
-                            val isFailed = syncNote?.contains("fail", ignoreCase = true) == true
-                            val chipText = when {
-                                isQueued -> "QUEUED FOR SYNC"
-                                isFailed -> "SYNC PENDING"
-                                else -> "SAVED LOCALLY"
+                        when {
+                            sessionUiState is MoveTrackSessionUiState.Completing -> {
+                                SmaStatusChip(
+                                    text = "SYNCING WITH BACKEND...",
+                                    icon = Icons.Default.CloudUpload,
+                                    containerColor = colors.secondaryContainer,
+                                    contentColor = colors.onSecondaryContainer
+                                )
                             }
-                            val chipIcon = when {
-                                isQueued -> Icons.Default.CloudUpload
-                                isFailed -> Icons.Default.SyncProblem
-                                else -> Icons.Default.CloudOff
+                            isServerSynced && (sessionUiState as? MoveTrackSessionUiState.Completed)?.session != null -> {
+                                SmaStatusChip(
+                                    text = "BACKEND SYNCED",
+                                    icon = Icons.Default.CloudDone,
+                                    containerColor = CalmSuccessContainer,
+                                    contentColor = CalmOnSuccessContainer
+                                )
                             }
-                            SmaStatusChip(
-                                text = chipText,
-                                icon = chipIcon,
-                                containerColor = colors.surfaceVariant,
-                                contentColor = colors.onSurfaceVariant
-                            )
+                            else -> {
+                                val isQueued = syncNote?.contains("queued", ignoreCase = true) == true
+                                val isFailed = syncNote?.contains("fail", ignoreCase = true) == true
+                                val chipText = when {
+                                    isQueued -> "QUEUED FOR SYNC"
+                                    isFailed -> "SYNC PENDING"
+                                    else -> "SAVED LOCALLY"
+                                }
+                                val chipIcon = when {
+                                    isQueued -> Icons.Default.CloudUpload
+                                    isFailed -> Icons.Default.SyncProblem
+                                    else -> Icons.Default.CloudOff
+                                }
+                                SmaStatusChip(
+                                    text = chipText,
+                                    icon = chipIcon,
+                                    containerColor = colors.surfaceVariant,
+                                    contentColor = colors.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 

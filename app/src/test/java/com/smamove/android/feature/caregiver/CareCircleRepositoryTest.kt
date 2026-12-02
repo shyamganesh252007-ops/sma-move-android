@@ -184,6 +184,9 @@ class CareCircleRepositoryTest {
     // =========================================================================
 
     private class FakeCaregiverApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var throw401OnGetCareCircle = false
 
         override suspend fun getCareCircle(): ApiResponse<CareCircleData> {

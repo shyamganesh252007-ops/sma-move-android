@@ -42,9 +42,10 @@ class AuthViewModel(
     }
 
     /**
-     * Submit login credentials to the backend.
+     * Submit login credentials to the backend, optionally enforcing that the server-verified
+     * account role matches the portal the user is signing into.
      */
-    fun submitLogin(email: String, pass: String) {
+    fun submitLogin(email: String, pass: String, expectedRole: String? = null) {
         if (_uiState.value.isLoading) return
 
         val trimmedEmail = email.trim()
@@ -85,14 +86,36 @@ class AuthViewModel(
 
             when (result) {
                 is NetworkResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isSuccess = true,
-                            user = result.data.user,
-                            message = result.message,
-                            error = null
-                        )
+                    val actualRole = result.data.user.role.trim().lowercase()
+                    val requiredRole = expectedRole?.trim()?.lowercase()
+                    if (requiredRole != null && actualRole != requiredRole) {
+                        withContext(ioDispatcher) {
+                            repository.logout()
+                        }
+                        val actualLabel = when (actualRole) {
+                            "patient" -> "Patient"
+                            "caregiver" -> "Family / Caregiver"
+                            "professional" -> "Healthcare Professional"
+                            else -> actualRole.ifBlank { "different" }
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isSuccess = false,
+                                user = null,
+                                error = "This account is registered as a $actualLabel account. Please sign in through the $actualLabel portal."
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isSuccess = true,
+                                user = result.data.user,
+                                message = result.message,
+                                error = null
+                            )
+                        }
                     }
                 }
 

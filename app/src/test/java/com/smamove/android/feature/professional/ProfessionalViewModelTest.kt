@@ -245,6 +245,9 @@ class ProfessionalViewModelTest {
     }
 
     private class FakeApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var currentUserHandler: (suspend () -> ApiResponse<UserData>)? = null
         var statusHandler: (suspend () -> ApiResponse<ProfessionalVerificationStatusData>)? = null
         var submitHandler: (suspend (SubmitProfessionalVerificationRequest) -> ApiResponse<ProfessionalVerificationStatusData>)? = null

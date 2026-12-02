@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,14 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smamove.android.core.network.dto.CaregiverRelationshipData
+import com.smamove.android.core.network.dto.ProfessionalAccessItemData
 import com.smamove.android.ui.components.CalmCard
 import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaOutlinedButton
 import com.smamove.android.ui.components.SmaPrimaryButton
+import com.smamove.android.ui.components.SmaSectionHeader
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
 import com.smamove.android.ui.theme.*
@@ -39,7 +43,7 @@ import com.smamove.android.ui.theme.*
  * 1. Family Caregivers (CareCircle) — invitations, permissions, assistance scopes, independent revocation.
  * 2. Authorized Healthcare Professionals — board-verified specialists, clinical telemetry scopes, independent revocation.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ManageConnectedCaregiversScreen(
     onBack: () -> Unit,
@@ -52,7 +56,8 @@ fun ManageConnectedCaregiversScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Caregivers, 1: Healthcare Professionals
     var memberToRevoke by remember { mutableStateOf<CaregiverRelationshipData?>(null) }
-    var professionalToRevoke by remember { mutableStateOf<String?>(null) }
+    var professionalToRevoke by remember { mutableStateOf<ProfessionalAccessItemData?>(null) }
+    var showAuthorizeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadCareCircle()
@@ -93,7 +98,6 @@ fun ManageConnectedCaregiversScreen(
                     onClick = {
                         viewModel.revokeAccess(relationshipId)
                         memberToRevoke = null
-                        Toast.makeText(context, "$targetName removed from CareCircle.", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClinicalError)
                 ) {
@@ -111,6 +115,7 @@ fun ManageConnectedCaregiversScreen(
     // Professional Revocation Dialog
     val profTarget = professionalToRevoke
     if (profTarget != null) {
+        val profName = profTarget.professionalName ?: "this specialist"
         AlertDialog(
             onDismissRequest = { professionalToRevoke = null },
             icon = {
@@ -128,7 +133,7 @@ fun ManageConnectedCaregiversScreen(
             },
             text = {
                 Text(
-                    text = "Are you sure you want to revoke clinical monitoring access for $profTarget? They will immediately lose access to view your MoveTrack telemetry and exercise data. Your family caregivers will remain unaffected.",
+                    text = "Are you sure you want to revoke clinical monitoring access for $profName? They will immediately lose access to view your MoveTrack telemetry and clinical data. Your family caregivers will remain unaffected.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant
                 )
@@ -136,8 +141,8 @@ fun ManageConnectedCaregiversScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        viewModel.revokeProfessional(profTarget.professionalUserId)
                         professionalToRevoke = null
-                        Toast.makeText(context, "Clinical access revoked for $profTarget.", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClinicalError)
                 ) {
@@ -146,6 +151,157 @@ fun ManageConnectedCaregiversScreen(
             },
             dismissButton = {
                 TextButton(onClick = { professionalToRevoke = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Identity-Aware Find Healthcare Professional Dialog
+    if (showAuthorizeDialog) {
+        var searchQuery by remember { mutableStateOf("") }
+        var selectedProf by remember { mutableStateOf<com.smamove.android.core.network.dto.DirectoryProfessionalItem?>(null) }
+        var isSubmitting by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            viewModel.searchProfessionals("")
+        }
+
+        AlertDialog(
+            onDismissRequest = { showAuthorizeDialog = false },
+            icon = {
+                Icon(Icons.Default.PersonSearch, contentDescription = null, tint = colors.primary)
+            },
+            title = {
+                Text("Find Healthcare Professional", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Search by name, registration number, HPR/NMR ID, or specialty. Only verified practitioners can accept clinical connections.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = {
+                            searchQuery = it
+                            viewModel.searchProfessionals(it)
+                        },
+                        label = { Text("Search directory") },
+                        placeholder = { Text("Name, reg. number, or specialty") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    if (uiState.isSearchingProfessionals) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        }
+                    } else if (uiState.directoryProfessionals.isEmpty()) {
+                        Text(
+                            text = "No matching healthcare professionals found.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            uiState.directoryProfessionals.forEach { prof ->
+                                val isSelected = selectedProf?.professionalUserId == prof.professionalUserId
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { selectedProf = prof },
+                                    shape = CalmShapes.CardSubtle,
+                                    color = if (isSelected) colors.primaryContainer else colors.surfaceVariant.copy(alpha = 0.5f),
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) colors.primary else colors.outlineVariant
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = prof.fullName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.onSurface,
+                                                modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                            )
+                                            SmaStatusChip(
+                                                text = if (prof.isVerified) "Verified" else "Pending Verification",
+                                                icon = if (prof.isVerified) Icons.Default.Verified else Icons.Default.HourglassEmpty,
+                                                containerColor = if (prof.isVerified) ClinicalSuccessContainer else CalmWarningContainer,
+                                                contentColor = if (prof.isVerified) OnClinicalSuccessContainer else CalmOnWarningContainer
+                                            )
+                                        }
+                                        val meta = listOfNotNull(
+                                            prof.specialty?.takeIf { it.isNotBlank() },
+                                            prof.institutionName?.takeIf { it.isNotBlank() }
+                                        ).joinToString(" • ")
+                                        if (meta.isNotBlank()) {
+                                            Text(
+                                                text = meta,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
+                                        if (!prof.registrationNumber.isNullOrBlank()) {
+                                            Text(
+                                                text = "Reg: ${prof.registrationNumber}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.outline
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = selectedProf
+                        if (target != null) {
+                            isSubmitting = true
+                            viewModel.requestProfessionalConnection(
+                                professionalUserId = target.professionalUserId,
+                                onComplete = {
+                                    isSubmitting = false
+                                    showAuthorizeDialog = false
+                                }
+                            )
+                        }
+                    },
+                    enabled = selectedProf != null && !isSubmitting
+                ) {
+                    Text(if (isSubmitting) "Sending..." else "Send Request")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAuthorizeDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -208,29 +364,120 @@ fun ManageConnectedCaregiversScreen(
                     onClick = { selectedTab = 1 },
                     text = {
                         Text(
-                            text = "Specialists",
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
+                            text = "Specialists (${uiState.careCircle.connectedProfessionals.size})",
+                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1
                         )
                     },
                     icon = {
                         Icon(Icons.Default.MedicalServices, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = {
+                        val reqCount = uiState.careCircle.pendingRequests.size + uiState.careCircle.pendingProfessionals.size + uiState.careCircle.activeInvitations.size
+                        Text(
+                            text = if (reqCount > 0) "Requests ($reqCount)" else "Requests",
+                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1
+                        )
+                    },
+                    icon = {
+                        Icon(Icons.Default.PendingActions, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                )
+            }
+
+            // Refresh Warning (Non-destructive)
+            if (uiState.refreshWarning != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CalmShapes.CardSubtle,
+                    color = CalmWarningContainer,
+                    border = BorderStroke(1.dp, CalmWarning)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SyncProblem,
+                            contentDescription = null,
+                            tint = CalmOnWarningContainer
+                        )
+                        Text(
+                            text = uiState.refreshWarning ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CalmOnWarningContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { viewModel.loadCareCircle(forceRefresh = true) }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Retry", tint = CalmOnWarningContainer)
+                        }
+                    }
+                }
             }
 
             // Error Display
             if (uiState.error != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Text(
-                        text = uiState.error ?: "",
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                val hasExisting = uiState.careCircle.connectedCaregivers.isNotEmpty() ||
+                        uiState.careCircle.activeInvitations.isNotEmpty() ||
+                        uiState.careCircle.connectedProfessionals.isNotEmpty()
+                if (!hasExisting) {
+                    CalmCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CalmShapes.Card,
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
+                        borderColor = MaterialTheme.colorScheme.error
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = "Unable to Load Connected Care",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = uiState.error ?: "Unable to connect to care server.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            SmaOutlinedButton(
+                                text = "Retry Connection",
+                                leadingIcon = Icons.Default.Refresh,
+                                onClick = { viewModel.loadCareCircle(forceRefresh = true) }
+                            )
+                        }
+                    }
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                    ) {
+                        Text(
+                            text = uiState.error ?: "",
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
                 }
             }
 
@@ -392,6 +639,7 @@ fun ManageConnectedCaregiversScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
@@ -438,10 +686,11 @@ fun ManageConnectedCaregiversScreen(
                                     )
                                 }
 
-                                // Permission chips
-                                Row(
+                                // Responsive Permission chips (FlowRow ensures no squeezed text)
+                                FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     if (member.canViewCarePlan) {
                                         SmaStatusChip(
@@ -519,7 +768,7 @@ fun ManageConnectedCaregiversScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
                                             text = inv.caregiverName ?: "Invited Caregiver",
                                             style = MaterialTheme.typography.titleSmall,
@@ -534,7 +783,7 @@ fun ManageConnectedCaregiversScreen(
                                     }
 
                                     SmaStatusChip(
-                                        text = "Unaccepted",
+                                        text = "Pending Acceptance",
                                         containerColor = colors.surfaceVariant,
                                         contentColor = colors.outline
                                     )
@@ -612,9 +861,9 @@ fun ManageConnectedCaregiversScreen(
                     leadingIcon = Icons.Default.PersonAdd,
                     onClick = onOpenInvite
                 )
-            } else {
+            } else if (selectedTab == 1) {
                 // ==========================================
-                // TAB 1: HEALTHCARE PROFESSIONALS (Finding D)
+                // TAB 1: HEALTHCARE PROFESSIONALS (Specialists)
                 // ==========================================
 
                 SmaInfoCallout(
@@ -623,110 +872,322 @@ fun ManageConnectedCaregiversScreen(
                     icon = Icons.Default.MedicalServices
                 )
 
-                // Clinical Specialist Card
-                CalmCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CalmShapes.CardSubtle,
-                    containerColor = colors.surface,
-                    borderColor = colors.outlineVariant
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                val specialists = uiState.careCircle.connectedProfessionals
+
+                if (specialists.isEmpty()) {
+                    CalmCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CalmShapes.Card,
+                        containerColor = colors.surface,
+                        borderColor = colors.outlineVariant
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Icon(
+                                imageVector = Icons.Default.HealthAndSafety,
+                                contentDescription = null,
+                                tint = colors.outline,
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Text(
+                                text = "No Clinical Specialists Connected",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "Verified clinicians must register and be board-verified by an administrator before requesting access to your telemetry. You can also explicitly authorize a verified practitioner below.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+
+                            SmaPrimaryButton(
+                                text = "Authorize Verified Specialist",
+                                leadingIcon = Icons.Default.AddModerator,
+                                onClick = { showAuthorizeDialog = true }
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Authorized Clinical Specialists (${specialists.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface
+                    )
+
+                    specialists.forEach { prof ->
+                        val profName = prof.professionalName ?: "Healthcare Professional"
+                        val regText = if (!prof.registrationNumber.isNullOrBlank()) {
+                            "${prof.councilJurisdiction ?: "Medical Council"}: ${prof.registrationNumber}"
+                        } else {
+                            prof.hospitalAffiliation ?: "Board Verified Specialist"
+                        }
+
+                        CalmCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardSubtle,
+                            containerColor = colors.surface,
+                            borderColor = colors.outlineVariant
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .background(colors.primaryContainer, CircleShape),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.HealthAndSafety,
-                                        contentDescription = null,
-                                        tint = colors.onPrimaryContainer
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .background(colors.primaryContainer, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.HealthAndSafety,
+                                                contentDescription = null,
+                                                tint = colors.onPrimaryContainer
+                                            )
+                                        }
+
+                                        Column {
+                                            Text(
+                                                text = profName,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.onSurface
+                                            )
+                                            Text(
+                                                text = prof.clinicalScope,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = regText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.outline
+                                            )
+                                        }
+                                    }
+
+                                    SmaStatusChip(
+                                        text = "Authorized",
+                                        icon = Icons.Default.Verified,
+                                        containerColor = colors.primaryContainer,
+                                        contentColor = colors.onPrimaryContainer
                                     )
                                 }
 
-                                Column {
-                                    Text(
-                                        text = "Authorized Clinical Specialist",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.onSurface
+                                // Clinical scope permissions (Strict Least Privilege via FlowRow)
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    SmaStatusChip(
+                                        text = "MoveTrack Telemetry",
+                                        icon = Icons.Default.Check,
+                                        containerColor = colors.primaryContainer,
+                                        contentColor = colors.onPrimaryContainer
                                     )
+                                    if (prof.clinicalNotesAccess) {
+                                        SmaStatusChip(
+                                            text = "Clinical Notes: Granted",
+                                            icon = Icons.Default.Check,
+                                            containerColor = colors.primaryContainer,
+                                            contentColor = colors.onPrimaryContainer
+                                        )
+                                    } else {
+                                        SmaStatusChip(
+                                            text = "Clinical Notes: Restricted",
+                                            icon = Icons.Default.Lock,
+                                            containerColor = colors.surfaceVariant,
+                                            contentColor = colors.onSurfaceVariant
+                                        )
+                                    }
+                                    if (prof.carePlanManageAccess) {
+                                        SmaStatusChip(
+                                            text = "Care Plan: Manage",
+                                            icon = Icons.Default.Check,
+                                            containerColor = colors.primaryContainer,
+                                            contentColor = colors.onPrimaryContainer
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.3f))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "Physical Therapy & Respiratory Monitoring",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.onSurfaceVariant
+                                        text = "Authorized: ${prof.authorizedAt?.take(10) ?: "Active"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.outline
+                                    )
+
+                                    TextButton(
+                                        onClick = { professionalToRevoke = prof }
+                                    ) {
+                                        Text("Revoke Clinical Access", color = ClinicalError, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SmaPrimaryButton(
+                        text = "Find Healthcare Professional",
+                        leadingIcon = Icons.Default.PersonSearch,
+                        onClick = { showAuthorizeDialog = true }
+                    )
+                }
+            } else {
+                // ==========================================
+                // TAB 2: CONNECTION REQUESTS & INVITATION HISTORY
+                // ==========================================
+                val pendingCaregivers = uiState.careCircle.pendingRequests
+                val pendingProfs = uiState.careCircle.pendingProfessionals
+                val history = uiState.careCircle.invitationHistory
+
+                if (pendingCaregivers.isEmpty() && pendingProfs.isEmpty() && history.isEmpty()) {
+                    CalmGlassSurface(modifier = Modifier.fillMaxWidth(), shape = CalmShapes.Card) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Inbox, contentDescription = null, tint = colors.primary, modifier = Modifier.size(36.dp))
+                            Text("No Connection Requests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Outgoing caregiver invitations, incoming caregiver requests, and pending specialist requests appear here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    if (pendingCaregivers.isNotEmpty()) {
+                        SmaSectionHeader(title = "Incoming Caregiver Requests", subtitle = "Requires your explicit approval")
+                        pendingCaregivers.forEach { req ->
+                            CalmCard(modifier = Modifier.fillMaxWidth(), shape = CalmShapes.CardSubtle) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(req.caregiverName ?: "Caregiver", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(req.relationshipType, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    }
+                                    SmaOutlinedButton(
+                                        text = "Review",
+                                        onClick = {
+                                            viewModel.setSelectedPendingRequest(req)
+                                            onOpenReview()
+                                        }
                                     )
                                 }
                             }
-
-                            SmaStatusChip(
-                                text = "Authorized",
-                                icon = Icons.Default.Verified,
-                                containerColor = colors.primaryContainer,
-                                contentColor = colors.onPrimaryContainer
-                            )
                         }
+                    }
 
-                        // Clinical scope permissions (Strict Least Privilege)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SmaStatusChip(
-                                text = "Telemetry & MoveTrack",
-                                icon = Icons.Default.Check,
-                                containerColor = colors.primaryContainer,
-                                contentColor = colors.onPrimaryContainer
-                            )
-                            SmaStatusChip(
-                                text = "Clinical Notes: Restricted (0)",
-                                icon = Icons.Default.Lock,
-                                containerColor = colors.surfaceVariant,
-                                contentColor = colors.onSurfaceVariant
-                            )
+                    if (pendingProfs.isNotEmpty()) {
+                        SmaSectionHeader(title = "Pending Specialist Requests", subtitle = "Awaiting practitioner acceptance")
+                        pendingProfs.forEach { prof ->
+                            CalmCard(modifier = Modifier.fillMaxWidth(), shape = CalmShapes.CardSubtle) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(prof.professionalName ?: "Healthcare Professional", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(prof.specialty ?: prof.clinicalScope, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    }
+                                    SmaStatusChip(
+                                        text = "Pending",
+                                        icon = Icons.Default.HourglassEmpty,
+                                        containerColor = CalmWarningContainer,
+                                        contentColor = CalmOnWarningContainer
+                                    )
+                                }
+                            }
                         }
+                    }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SmaStatusChip(
-                                text = "Prescriptions: Restricted (0)",
-                                icon = Icons.Default.Lock,
-                                containerColor = colors.surfaceVariant,
-                                contentColor = colors.onSurfaceVariant
-                            )
-                        }
-
-                        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.3f))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Status: Board Verified",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.outline
-                            )
-
-                            TextButton(
-                                onClick = { professionalToRevoke = "Authorized Clinical Specialist" }
-                            ) {
-                                Text("Revoke Clinical Access", color = ClinicalError, fontWeight = FontWeight.SemiBold)
+                    if (history.isNotEmpty()) {
+                        SmaSectionHeader(title = "Caregiver Invitations", subtitle = "Persistent invitation lifecycle")
+                        history.forEach { inv ->
+                            val statusLower = inv.status.lowercase()
+                            val (badgeColor, badgeTextColor) = when (statusLower) {
+                                "accepted" -> ClinicalSuccessContainer to OnClinicalSuccessContainer
+                                "active" -> colors.primaryContainer to colors.onPrimaryContainer
+                                "declined", "cancelled" -> ClinicalErrorContainer to OnClinicalErrorContainer
+                                else -> CalmWarningContainer to CalmOnWarningContainer
+                            }
+                            CalmCard(modifier = Modifier.fillMaxWidth(), shape = CalmShapes.CardSubtle) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(
+                                                text = inv.caregiverName?.takeIf { it.isNotBlank() } ?: (inv.caregiverContact ?: "Caregiver Invitation"),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = inv.caregiverContact ?: inv.relationshipType,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
+                                        SmaStatusChip(
+                                            text = statusLower.replaceFirstChar { it.uppercase() },
+                                            containerColor = badgeColor,
+                                            contentColor = badgeTextColor
+                                        )
+                                    }
+                                    if (statusLower == "active") {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Expires: ${inv.expiresAt?.take(10) ?: "Soon"}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.outline
+                                            )
+                                            TextButton(onClick = { viewModel.cancelInvitation(inv.id) }) {
+                                                Text("Cancel Invitation", color = ClinicalError)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

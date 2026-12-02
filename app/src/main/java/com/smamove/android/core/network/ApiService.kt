@@ -23,6 +23,13 @@ import okhttp3.ResponseBody
 interface ApiService {
 
     // --------------------------------------------------
+    // HEALTH & INFRASTRUCTURE
+    // --------------------------------------------------
+
+    @GET("health.php")
+    suspend fun checkHealth(): ApiResponse<HealthCheckData>
+
+    // --------------------------------------------------
     // AUTHENTICATION
     // --------------------------------------------------
 
@@ -266,6 +273,9 @@ interface ApiService {
         @Body request: RequestCaregiverAccessRequest
     ): ApiResponse<CaregiverRelationshipData>
 
+    @GET("caregiver/incoming_invitations.php")
+    suspend fun getIncomingCaregiverInvitations(): ApiResponse<IncomingInvitationsListData>
+
     @GET("caregiver/review_requests.php")
     suspend fun getCareCircle(): ApiResponse<CareCircleData>
 
@@ -300,7 +310,8 @@ interface ApiService {
 
     @GET("documents/list.php")
     suspend fun getMedicalDocuments(
-        @Query("category") category: String? = null
+        @Query("category") category: String? = null,
+        @Query("patient_id") patientId: Int? = null
     ): ApiResponse<MedicalDocumentListData>
 
     @POST("documents/upload.php")
@@ -335,6 +346,21 @@ interface ApiService {
 
     @GET("professional/patients.php")
     suspend fun getProfessionalPatients(): ApiResponse<ProfessionalPatientsListData>
+
+    @GET("professional/search.php")
+    suspend fun searchProfessionals(
+        @Query("q") query: String
+    ): ApiResponse<ProfessionalDirectoryResponseData>
+
+    @POST("professional/respond_request.php")
+    suspend fun respondToPatientRequest(
+        @Body request: RespondProfessionalRequestPayload
+    ): ApiResponse<Unit>
+
+    @POST("professional/authorize_patient.php")
+    suspend fun authorizeHealthcareProfessional(
+        @Body request: AuthorizeProfessionalRequest
+    ): ApiResponse<Unit>
 
     // --------------------------------------------------
     // PROFILE PICTURE MANAGEMENT & CLOUD SYNCHRONIZATION

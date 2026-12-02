@@ -36,7 +36,8 @@ class MedicalRecordsRepository(
      * @return [NetworkResult] containing the list of authentic records, or an informative error.
      */
     suspend fun getMedicalDocuments(
-        category: DocumentCategory? = null
+        category: DocumentCategory? = null,
+        patientId: Int? = null
     ): NetworkResult<List<MedicalDocumentDto>> = withContext(ioDispatcher) {
         if (!tokenStorage.hasValidToken()) {
             return@withContext NetworkResult.Error(
@@ -49,7 +50,7 @@ class MedicalRecordsRepository(
         try {
             // Note: When calling the backend where documents/list.php is not yet deployed,
             // Retrofit returns an HTTP 404/501, which is caught and surfaced transparently.
-            val response = apiService.getMedicalDocuments(category?.id)
+            val response = apiService.getMedicalDocuments(category = category?.id, patientId = patientId)
             if (response.success && response.data != null) {
                 NetworkResult.Success(response.data.documents)
             } else {
@@ -71,8 +72,13 @@ class MedicalRecordsRepository(
                 )
             } else if (code == 404 || code == 501) {
                 NetworkResult.Error(
-                    message = "Medical records service is currently pending clinical server activation (HTTP $code). No mock records will be displayed.",
+                    message = "Clinical vault service is currently offline or pending server activation (HTTP $code). On-device document validation remains functional.",
                     statusCode = code
+                )
+            } else if (code == 400) {
+                NetworkResult.Error(
+                    message = "Unable to load medical records (HTTP 400). Please check patient access permissions.",
+                    statusCode = 400
                 )
             } else {
                 NetworkResult.Error(

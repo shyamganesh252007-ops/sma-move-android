@@ -211,6 +211,9 @@ class CareCircleViewModelTest {
     // =========================================================================
 
     private class FakeCaregiverApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         override suspend fun getCareCircle(): ApiResponse<CareCircleData> =
             ApiResponse(
                 success = true,

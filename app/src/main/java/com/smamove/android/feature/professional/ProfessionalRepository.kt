@@ -152,6 +152,33 @@ class ProfessionalRepository(
         }
     }
 
+    suspend fun respondToPatientRequest(
+        patientUserId: Int,
+        action: String
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.respondToPatientRequest(
+                com.smamove.android.core.network.dto.RespondProfessionalRequestPayload(
+                    patientUserId = patientUserId,
+                    action = action
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to respond to request." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
     private fun <T> handleHttpException(e: HttpException, requestEpoch: Long): NetworkResult<T> {
         if (e.code() == 401) {
             val isStillCurrent = (requestEpoch == SessionExpiryHandler.currentEpoch())

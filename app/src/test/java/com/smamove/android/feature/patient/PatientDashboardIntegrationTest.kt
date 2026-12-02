@@ -458,6 +458,9 @@ class PatientDashboardIntegrationTest {
     }
 
     private class FakeDashboardApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var dashboardResponse: ApiResponse<PatientDashboardResponseData>? = null
         var dashboardError: Throwable? = null
         var dashboardCallCount = 0

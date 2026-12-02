@@ -48,6 +48,8 @@ import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaBottomNavigationBar
 import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaNavDestination
+import com.smamove.android.ui.components.SmaOutlinedButton
+import com.smamove.android.ui.components.SmaPrimaryButton
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
 import com.smamove.android.ui.theme.*
@@ -71,6 +73,8 @@ fun CarePlanScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val tasks = viewModel.tasks
+    val isLoading by viewModel.isLoading.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
     val completedCount by remember {
         derivedStateOf { viewModel.completedCount }
     }
@@ -93,7 +97,7 @@ fun CarePlanScreen(
         when (dest) {
             SmaNavDestination.HOME -> onNavigateHome()
             SmaNavDestination.CARE_PLAN -> Unit
-            SmaNavDestination.WELLBEING -> onNavigateJournal()
+            SmaNavDestination.HEALTH -> onNavigateJournal()
             SmaNavDestination.PROFILE -> onNavigateProfile()
         }
     }
@@ -183,7 +187,12 @@ fun CarePlanScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (tasks.isEmpty()) "No tasks scheduled" else "$completedCount of ${tasks.size} done",
+                                text = when {
+                                    isLoading && tasks.isEmpty() -> "Loading schedule..."
+                                    errorMessage != null && tasks.isEmpty() -> "Sync issue"
+                                    tasks.isEmpty() -> "No tasks scheduled"
+                                    else -> "$completedCount of ${tasks.size} done"
+                                },
                                 color = colors.primary,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
@@ -203,10 +212,11 @@ fun CarePlanScreen(
                         }
 
                         Text(
-                            text = if (tasks.isEmpty()) {
-                                "Your care tasks will appear here when added to your care plan."
-                            } else {
-                                viewModel.getEncouragingMessage()
+                            text = when {
+                                isLoading && tasks.isEmpty() -> "Checking for prescribed care tasks from your care team..."
+                                errorMessage != null && tasks.isEmpty() -> "Could not refresh care plan. Please check your network connection."
+                                tasks.isEmpty() -> "Your care tasks will appear here when added to your care plan."
+                                else -> viewModel.getEncouragingMessage()
                             },
                             color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
@@ -244,38 +254,113 @@ fun CarePlanScreen(
 
                 // Task List Section
                 if (tasks.isEmpty()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = CalmShapes.CardLarge,
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                    if (isLoading) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardLarge,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.EventNote,
-                                contentDescription = null,
-                                tint = colors.primary,
-                                modifier = Modifier.size(40.dp)
-                            )
-                            Text(
-                                text = "No care tasks scheduled today.",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.onSurface,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "Your care tasks will appear here when added to your care plan.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(36.dp),
+                                    color = colors.primary,
+                                    strokeWidth = 3.dp
+                                )
+                                Text(
+                                    text = "Loading today's care plan...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else if (errorMessage != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardLarge,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.error.copy(alpha = 0.4f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SyncProblem,
+                                    contentDescription = null,
+                                    tint = colors.error,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = "Unable to load care plan",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = errorMessage ?: "A network connection error occurred.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                SmaPrimaryButton(
+                                    text = "Retry Loading",
+                                    leadingIcon = Icons.Default.Refresh,
+                                    onClick = { viewModel.loadTasks() },
+                                    modifier = Modifier.fillMaxWidth(0.6f)
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardLarge,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.EventNote,
+                                    contentDescription = null,
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Text(
+                                    text = "No care tasks scheduled today.",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "Your care tasks will appear here when added to your care plan.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                SmaOutlinedButton(
+                                    text = "Check for Updates",
+                                    leadingIcon = Icons.Default.Refresh,
+                                    onClick = { viewModel.loadTasks() },
+                                    modifier = Modifier.fillMaxWidth(0.6f)
+                                )
+                            }
                         }
                     }
                 } else {
@@ -401,11 +486,16 @@ private fun CareTaskCard(
         label = "CheckScale"
     )
 
+    val calmColors = CalmTheme.colors
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = CalmShapes.CardSubtle,
         color = cardContainerColor,
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = if (task.isCompleted) 0.3f else 0.6f)),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (task.isCompleted) colors.outlineVariant.copy(alpha = 0.35f) else calmColors.glassBorder
+        ),
+        shadowElevation = if (task.isCompleted) 0.dp else 2.dp,
         tonalElevation = if (task.isCompleted) 0.dp else 1.dp
     ) {
         Column(

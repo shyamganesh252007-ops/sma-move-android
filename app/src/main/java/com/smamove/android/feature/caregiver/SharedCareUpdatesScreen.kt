@@ -4,24 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.smamove.android.ui.components.CalmGlassSurface
-import com.smamove.android.ui.components.SmaPrimaryButton
-import com.smamove.android.ui.components.SmaStatusChip
-import com.smamove.android.ui.components.SmaTopAppBar
+import com.smamove.android.ui.components.*
 import com.smamove.android.ui.theme.*
 
 data class CareUpdateItem(
@@ -38,55 +31,65 @@ data class CareUpdateItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedCareUpdatesScreen(
+    careCircleViewModel: CareCircleViewModel,
     onBack: () -> Unit
 ) {
-    val updates = remember {
-        mutableStateListOf(
-            CareUpdateItem(
-                id = "1",
-                author = "Patient",
-                role = "Patient",
-                title = "Morning Mobility Routine Completed",
-                timestamp = "Today, 08:30 AM",
-                message = "\"Completed stretching exercises. Felt steady and well supported.\"",
-                icon = Icons.Default.CheckCircle,
-                category = "Patient"
-            ),
-            CareUpdateItem(
-                id = "2",
-                author = "Caregiver",
-                role = "Caregiver",
-                title = "Telehealth Consultation Confirmed",
-                timestamp = "Yesterday, 04:15 PM",
-                message = "\"Confirmed clinical appointment. Equipment and monitoring ready.\"",
-                icon = Icons.Default.Event,
-                category = "Caregivers"
-            ),
-            CareUpdateItem(
-                id = "3",
-                author = "Attending Clinician",
-                role = "Clinician",
-                title = "Care Plan Review Note",
-                timestamp = "22 Oct 2026",
-                message = "\"Adherence to respiratory protocol has been consistent. Maintain +15 cmH2O pressure.\"",
-                icon = Icons.Default.MedicalServices,
-                category = "Clinician"
-            )
-        )
+    val circleState by careCircleViewModel.uiState.collectAsState()
+    val selectedPatient = circleState.selectedPatient
+    val tasks = circleState.selectedPatientTasks
+    val journal = circleState.selectedPatientJournal
+    val colors = MaterialTheme.colorScheme
+
+    val updates = remember(selectedPatient, tasks, journal) {
+        buildList {
+            if (selectedPatient != null && selectedPatient.accessStatus == "approved") {
+                if (selectedPatient.canViewCarePlan) {
+                    tasks.filter { it.isTaskCompleted }.forEach { task ->
+                        add(
+                            CareUpdateItem(
+                                id = "task_${task.id}",
+                                author = selectedPatient.patientName,
+                                role = "Care Plan",
+                                title = "Completed: ${task.title}",
+                                timestamp = task.scheduledTime?.takeIf { it.isNotBlank() } ?: "Today",
+                                message = listOfNotNull(
+                                    task.category?.takeIf { it.isNotBlank() },
+                                    task.durationText?.takeIf { it.isNotBlank() }
+                                ).joinToString(" • ").ifBlank { "Care task marked completed." },
+                                icon = Icons.Default.CheckCircle,
+                                category = "Care Plan"
+                            )
+                        )
+                    }
+                }
+
+                if (journal != null) {
+                    add(
+                        CareUpdateItem(
+                            id = "journal_${journal.id}",
+                            author = selectedPatient.patientName,
+                            role = "Wellbeing",
+                            title = "Mood: ${journal.mood} • Comfort: ${journal.comfortLevel}",
+                            timestamp = journal.entryTimestamp?.takeIf { it.isNotBlank() } ?: "Latest Entry",
+                            message = journal.notes?.takeIf { it.isNotBlank() }
+                                ?: journal.symptomNotes?.takeIf { it.isNotBlank() }
+                                ?: "Wellbeing reflection recorded.",
+                            icon = Icons.Default.Favorite,
+                            category = "Wellbeing"
+                        )
+                    )
+                }
+            }
+        }
     }
 
     var selectedFilter by remember { mutableStateOf("All") }
-    val filters = listOf("All", "Patient", "Caregivers", "Clinician")
-
-    var showAddNoteDialog by remember { mutableStateOf(false) }
-    var newNoteText by remember { mutableStateOf("") }
+    val filters = listOf("All", "Care Plan", "Wellbeing")
 
     val filteredList = remember(selectedFilter, updates) {
         if (selectedFilter == "All") updates
         else updates.filter { it.category == selectedFilter }
     }
-
-    val colors = MaterialTheme.colorScheme
 
     Scaffold(
         containerColor = colors.background,
@@ -113,213 +116,141 @@ fun SharedCareUpdatesScreen(
                     color = colors.onBackground
                 )
                 Text(
-                    text = "Chronological coordination feed of completed routines, notes, and clinician observations.",
+                    text = if (selectedPatient != null) {
+                        "Authorized updates for ${selectedPatient.patientName} from Care Plan and Wellbeing records."
+                    } else {
+                        "Link with an approved patient to view their authorized Care Plan and Wellbeing updates."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant
                 )
             }
 
-            // Quick Add Note Button (CalmGlassSurface)
-            CalmGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = CalmShapes.CardLarge
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(colors.primaryContainer, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.EditNote,
-                                contentDescription = null,
-                                tint = colors.onPrimaryContainer
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Post Care Note",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.onSurface
-                            )
-                            Text(
-                                text = "Share an update with your care circle",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant
-                            )
-                        }
-                    }
+            SmaInfoCallout(
+                title = "Read-Only Activity Feed",
+                text = "Two-way caregiver note posting is not yet supported by the care server. Only verified Care Plan and Wellbeing updates permitted by the patient are shown here.",
+                icon = Icons.Default.Info,
+                containerColor = CalmSoftMist,
+                contentColor = CalmDeepOcean
+            )
 
-                    Button(
-                        onClick = { showAddNoteDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
-                    ) {
-                        Text("Add Note")
-                    }
-                }
-            }
-
-            // Filter Chips
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 filters.forEach { filter ->
-                    val isSelected = selectedFilter == filter
                     FilterChip(
-                        selected = isSelected,
+                        selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.primary,
-                            selectedLabelColor = colors.onPrimary,
-                            containerColor = colors.surfaceVariant,
-                            labelColor = colors.onSurfaceVariant
-                        ),
-                        shape = RoundedCornerShape(100.dp)
+                        label = { Text(filter) }
                     )
                 }
             }
 
-            // Timeline Items
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                filteredList.forEach { item ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = CalmShapes.CardSubtle,
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, CalmBorder)
+            if (filteredList.isEmpty()) {
+                CalmCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CalmShapes.Card,
+                    containerColor = colors.surfaceVariant.copy(alpha = 0.5f),
+                    borderColor = colors.outlineVariant
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Icon(
+                            imageVector = Icons.Default.Timeline,
+                            contentDescription = null,
+                            tint = colors.outline,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text(
+                            text = "No Authorized Updates Yet",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface
+                        )
+                        Text(
+                            text = if (selectedPatient == null) {
+                                "Accept a patient invitation on your Caregiver Dashboard to view updates."
+                            } else {
+                                "No completed tasks or permitted wellbeing entries are available yet."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                filteredList.forEach { update ->
+                    CalmCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CalmShapes.Card,
+                        containerColor = colors.surface,
+                        borderColor = colors.outlineVariant
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(colors.primaryContainer, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = update.icon,
+                                    contentDescription = null,
+                                    tint = colors.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .background(colors.secondaryContainer, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = item.icon,
-                                            contentDescription = null,
-                                            tint = colors.onSecondaryContainer,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-
-                                    Column {
-                                        Text(
-                                            text = item.title,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.onSurface
-                                        )
-                                        Text(
-                                            text = "${item.author} (${item.role})",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.primary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
+                                    Text(
+                                        text = update.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SmaStatusChip(
+                                        text = update.role,
+                                        containerColor = colors.surfaceVariant,
+                                        contentColor = colors.onSurfaceVariant
+                                    )
                                 }
-
                                 Text(
-                                    text = item.timestamp,
+                                    text = "${update.author} • ${update.timestamp}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.outline
                                 )
-                            }
-
-                            Surface(
-                                color = colors.surfaceVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
                                 Text(
-                                    text = item.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.onSurfaceVariant,
-                                    modifier = Modifier.padding(12.dp)
+                                    text = update.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 }
             }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
-
-    if (showAddNoteDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddNoteDialog = false },
-            title = { Text("Add Care Update") },
-            text = {
-                OutlinedTextField(
-                    value = newNoteText,
-                    onValueChange = { newNoteText = it },
-                    placeholder = { Text("Type update for caregivers and family...") },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-                    minLines = 3,
-                    shape = RoundedCornerShape(12.dp)
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (newNoteText.isNotBlank()) {
-                            updates.add(
-                                0,
-                                CareUpdateItem(
-                                    id = System.currentTimeMillis().toString(),
-                                    author = "Marcus Vance",
-                                    role = "Caregiver",
-                                    title = "Caregiver Update",
-                                    timestamp = "Just now",
-                                    message = "\"${newNoteText.trim()}\"",
-                                    icon = Icons.Default.ChatBubbleOutline,
-                                    category = "Caregivers"
-                                )
-                            )
-                            newNoteText = ""
-                            showAddNoteDialog = false
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = SagePrimary)
-                ) {
-                    Text("Post")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddNoteDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
 }
-

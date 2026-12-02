@@ -428,6 +428,9 @@ class MedicalRecordsViewModelTest {
     // =========================================================================
 
     private class FakeApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var getDocumentsHandler: (suspend () -> ApiResponse<MedicalDocumentListData>)? = null
         var uploadDocumentHandler: (suspend (CreateDocumentRequest) -> ApiResponse<DocumentUploadResponseData>)? = null
         var deleteDocumentHandler: (suspend (DeleteDocumentRequest) -> ApiResponse<Unit>)? = null

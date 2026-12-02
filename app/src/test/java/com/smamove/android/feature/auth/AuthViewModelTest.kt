@@ -509,6 +509,9 @@ class AuthViewModelTest {
     // =========================================================================
 
     private class FakeApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var loginHandler: (suspend (LoginRequest) -> ApiResponse<LoginData>)? = null
         var signupHandler: (suspend (SignupRequest) -> ApiResponse<UserData>)? = null
         var verifyEmailHandler: (suspend (VerifyEmailRequest) -> ApiResponse<Unit>)? = null

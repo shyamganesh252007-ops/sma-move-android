@@ -119,7 +119,7 @@ fun PatientDashboardScreen(
         when (destination) {
             SmaNavDestination.HOME -> Unit
             SmaNavDestination.CARE_PLAN -> onOpenCarePlan()
-            SmaNavDestination.WELLBEING -> onOpenJournal()
+            SmaNavDestination.HEALTH -> onOpenJournal()
             SmaNavDestination.PROFILE -> onOpenProfile()
         }
     }
@@ -332,8 +332,9 @@ fun PatientDashboardScreen(
                                         task = task,
                                         onToggle = {
                                             val nextState = !task.isCompleted
-                                            carePlanViewModel.toggleTask(task.id)
-                                            dashboardViewModel?.loadDashboard(forceRefresh = true)
+                                            carePlanViewModel.toggleTask(task.id) {
+                                                dashboardViewModel?.loadDashboard(forceRefresh = true)
+                                            }
                                             AccessibilityAnnouncer.announceTaskToggled(context, task.title, nextState)
                                         },
                                         onOpenDetails = { onOpenTaskDetails(task.id) }
@@ -363,17 +364,11 @@ fun PatientDashboardScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                val wellbeingSubtitle = if (dashboardData?.wellbeing?.hasCheckedInToday == true) {
-                                    val moodText = dashboardData.wellbeing.latestEntry?.mood
-                                    if (!moodText.isNullOrBlank()) "Checked in today • $moodText" else "Checked in today"
-                                } else {
-                                    "Check in with yourself"
-                                }
                                 SupportShortcut(
                                     modifier = Modifier.weight(1f),
-                                    title = "Wellbeing",
-                                    subtitle = wellbeingSubtitle,
-                                    icon = Icons.Default.Favorite,
+                                    title = "Health & Progress",
+                                    subtitle = "Track observations & visit PDF",
+                                    icon = Icons.Default.HealthAndSafety,
                                     onClick = onOpenJournal
                                 )
                                 val appointmentSubtitle = if (dashboardData?.nextAppointment != null) {
@@ -420,8 +415,9 @@ fun PatientDashboardScreen(
                             "SMA-Move supports care organisation and personal tracking. It does not replace advice from your healthcare professional.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp, bottom = 28.dp)
+                            modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
                         )
+                        Spacer(Modifier.height(36.dp))
                     }
                 }
             }
@@ -451,20 +447,15 @@ private fun TodaysProgressCard(
         "Today's Progress: No care tasks scheduled today. Tap to open care plan."
     }
 
-    Card(
+    SmaGlassCard(
         modifier = modifier
             .fillMaxWidth()
-            .calmPressClickable(onClick = onOpenCarePlan, role = Role.Button)
             .semantics {
                 this.role = Role.Button
                 this.contentDescription = cardDescription
             },
         shape = CalmShapes.CardLarge,
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(
-            width = if (accessibilityState.highContrast) 2.dp else 1.dp,
-            color = if (accessibilityState.highContrast) colors.outline else colors.outlineVariant
-        )
+        onClick = onOpenCarePlan
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -638,90 +629,13 @@ private fun TodaysProgressCard(
 
 @Composable
 private fun DashboardHeroCard(patientName: String? = null) {
-    val colors = MaterialTheme.colorScheme
-    val calmColors = CalmTheme.colors
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CalmShapes.Feature,
-        colors = CardDefaults.cardColors(containerColor = colors.primary)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            calmColors.deepOcean,
-                            calmColors.deepOcean.copy(alpha = 0.94f),
-                            calmColors.mutedSage.copy(alpha = 0.82f)
-                        )
-                    )
-                )
-                .padding(22.dp)
-        ) {
-            // Decorative layered rings create depth without implying a clinical 3D scan.
-            Box(
-                modifier = Modifier
-                    .size(170.dp)
-                    .align(Alignment.CenterEnd)
-                    .offset(x = 34.dp, y = 22.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-            )
-            Box(
-                modifier = Modifier
-                    .size(124.dp)
-                    .align(Alignment.CenterEnd)
-                    .offset(x = 12.dp, y = 22.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        if (!patientName.isNullOrBlank()) "WELCOME, ${patientName.uppercase(Locale.ENGLISH)}" else "WELCOME TO YOUR CARE SPACE",
-                        color = Color.White.copy(alpha = 0.78f),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-                    Text(
-                        if (!patientName.isNullOrBlank()) "Small steps, $patientName.\nYour own rhythm." else "Small steps.\nYour own rhythm.",
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 30.sp
-                    )
-                    Text(
-                        "Support that moves with you.",
-                        color = Color.White.copy(alpha = 0.88f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(92.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.Favorite,
-                        contentDescription = "Care and wellbeing",
-                        tint = Color.White,
-                        modifier = Modifier.size(43.dp)
-                    )
-                }
-            }
-        }
-    }
+    SmaHeroCard(
+        tag = if (!patientName.isNullOrBlank()) "CALMCARE 3.0 • $patientName" else "CALMCARE 3.0",
+        title = if (!patientName.isNullOrBlank()) "Small steps, $patientName.\nYour own rhythm." else "Small steps.\nYour own rhythm.",
+        subtitle = "Support that moves with you. A calmer place to organize what matters today.",
+        icon = Icons.Default.Favorite,
+        badgeText = "Active Care Companion"
+    )
 }
 
 @Composable
@@ -732,14 +646,9 @@ private fun MoveTrackCard(
     cameraConsentGranted: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
-    Card(
+    SmaGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = CalmShapes.CardLarge,
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(
-            width = if (LocalSmaAccessibility.current.highContrast) 2.dp else 1.dp,
-            color = if (LocalSmaAccessibility.current.highContrast) colors.outline else colors.outlineVariant
-        )
+        shape = CalmShapes.CardLarge
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -1209,8 +1118,8 @@ private fun HomeQuickActionsCard(
                     modifier = Modifier.weight(1f)
                 )
                 QuickActionItem(
-                    title = "Check-in",
-                    icon = Icons.Default.Favorite,
+                    title = "Health",
+                    icon = Icons.Default.HealthAndSafety,
                     onClick = onOpenJournal,
                     modifier = Modifier.weight(1f)
                 )

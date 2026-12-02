@@ -343,10 +343,14 @@ class AppNavigationSessionTest {
     // =========================================================================
 
     private class FakeApiService : ApiService {
+        var checkHealthHandler: (suspend () -> ApiResponse<HealthCheckData>)? = null
         var loginHandler: (suspend (LoginRequest) -> ApiResponse<LoginData>)? = null
         var signupHandler: (suspend (SignupRequest) -> ApiResponse<UserData>)? = null
         var getCurrentUserHandler: (suspend () -> ApiResponse<UserData>)? = null
         var logoutHandler: (suspend () -> ApiResponse<Unit>)? = null
+
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            checkHealthHandler?.invoke() ?: ApiResponse(success = true, message = "Operational", data = HealthCheckData())
 
         override suspend fun login(request: LoginRequest): ApiResponse<LoginData> =
             loginHandler?.invoke(request) ?: throw IllegalStateException("loginHandler not set")

@@ -73,6 +73,21 @@ fun ProfessionalProfileScreen(
                 title = "Practitioner Workspace",
                 onBack = onBack
             )
+        },
+        bottomBar = {
+            SmaRoleBottomNavigationBar(
+                currentDestination = "workspace",
+                destinations = listOf(
+                    Triple("workspace", Icons.Default.Badge, "Workspace"),
+                    Triple("signout", Icons.AutoMirrored.Filled.Logout, "Sign Out")
+                ),
+                onNavigate = { dest ->
+                    when (dest) {
+                        "workspace" -> Unit
+                        "signout" -> onSignOut()
+                    }
+                }
+            )
         }
     ) { padding ->
         Column(
@@ -88,6 +103,22 @@ fun ProfessionalProfileScreen(
                 delayMillis = 0,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                if (uiState.isLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                uiState.error?.let { errMsg ->
+                    SmaInfoCallout(
+                        title = "Unable to Sync Practitioner Workspace",
+                        text = errMsg,
+                        icon = Icons.Default.ErrorOutline,
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    SmaOutlinedButton(
+                        text = "Retry",
+                        onClick = { viewModel.loadData() }
+                    )
+                }
                 CalmGlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = CalmShapes.Card
@@ -308,6 +339,49 @@ fun ProfessionalProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Incoming Patient Connection Requests (requires explicit acceptance)
+                    if (uiState.isVerified && uiState.pendingRequests.isNotEmpty()) {
+                        SmaSectionHeader(
+                            title = "Incoming Patient Requests (${uiState.pendingRequests.size})",
+                            subtitle = "Accept to establish an authorized clinical connection"
+                        )
+                        uiState.pendingRequests.forEach { req ->
+                            SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = req.patientName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Requested Scope: ${req.clinicalScope ?: "Clinical Monitoring"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        SmaOutlinedButton(
+                                            text = "Decline",
+                                            onClick = { viewModel.respondToPatientRequest(req.patientUserId, "decline") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        SmaGlassButton(
+                                            text = "Accept",
+                                            isPrimary = true,
+                                            onClick = { viewModel.respondToPatientRequest(req.patientUserId, "accept") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Clinical Authority Scope
                     CalmCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -481,5 +555,6 @@ private fun AuthorizedPatientCard(patient: AuthorizedPatientItem) {
                 }
             }
         }
+        Spacer(Modifier.height(36.dp))
     }
 }

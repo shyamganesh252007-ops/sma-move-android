@@ -9,8 +9,8 @@ class SmaPatientTabGesturesTest {
     @Test
     fun getNextDestination_followsLinearPatientSequence() {
         assertEquals("Home should transition next to Care Plan", SmaNavDestination.CARE_PLAN, getNextDestination(SmaNavDestination.HOME))
-        assertEquals("Care Plan should transition next to Wellbeing", SmaNavDestination.WELLBEING, getNextDestination(SmaNavDestination.CARE_PLAN))
-        assertEquals("Wellbeing should transition next to Profile", SmaNavDestination.PROFILE, getNextDestination(SmaNavDestination.WELLBEING))
+        assertEquals("Care Plan should transition next to Health", SmaNavDestination.HEALTH, getNextDestination(SmaNavDestination.CARE_PLAN))
+        assertEquals("Health should transition next to Profile", SmaNavDestination.PROFILE, getNextDestination(SmaNavDestination.HEALTH))
         assertNull("Profile is the final tab and has no next destination", getNextDestination(SmaNavDestination.PROFILE))
     }
 
@@ -18,15 +18,15 @@ class SmaPatientTabGesturesTest {
     fun getPreviousDestination_followsLinearPatientSequence() {
         assertNull("Home is the first tab and has no previous destination", getPreviousDestination(SmaNavDestination.HOME))
         assertEquals("Care Plan should transition back to Home", SmaNavDestination.HOME, getPreviousDestination(SmaNavDestination.CARE_PLAN))
-        assertEquals("Wellbeing should transition back to Care Plan", SmaNavDestination.CARE_PLAN, getPreviousDestination(SmaNavDestination.WELLBEING))
-        assertEquals("Profile should transition back to Wellbeing", SmaNavDestination.WELLBEING, getPreviousDestination(SmaNavDestination.PROFILE))
+        assertEquals("Health should transition back to Care Plan", SmaNavDestination.CARE_PLAN, getPreviousDestination(SmaNavDestination.HEALTH))
+        assertEquals("Profile should transition back to Health", SmaNavDestination.HEALTH, getPreviousDestination(SmaNavDestination.PROFILE))
     }
 
     @Test
     fun getDestinationLabel_returnsAccurateAccessibleLabels() {
         assertEquals("Home", getDestinationLabel(SmaNavDestination.HOME))
         assertEquals("Daily Care Plan", getDestinationLabel(SmaNavDestination.CARE_PLAN))
-        assertEquals("Wellbeing Journal", getDestinationLabel(SmaNavDestination.WELLBEING))
+        assertEquals("Health and Progress", getDestinationLabel(SmaNavDestination.HEALTH))
         assertEquals("Profile and Settings", getDestinationLabel(SmaNavDestination.PROFILE))
     }
 

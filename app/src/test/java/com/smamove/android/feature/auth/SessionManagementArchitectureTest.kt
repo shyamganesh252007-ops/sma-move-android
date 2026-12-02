@@ -506,6 +506,9 @@ class SessionManagementArchitectureTest {
     }
 
     private class ArchitectureFakeApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var loginHandler: (suspend (LoginRequest) -> ApiResponse<LoginData>)? = null
         var signupHandler: (suspend (SignupRequest) -> ApiResponse<UserData>)? = null
         var getCurrentUserHandler: (suspend () -> ApiResponse<UserData>)? = null

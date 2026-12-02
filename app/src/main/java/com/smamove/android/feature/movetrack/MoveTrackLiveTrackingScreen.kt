@@ -153,7 +153,7 @@ fun MoveTrackLiveTrackingScreen(
         if (!isEndingSession) {
             isEndingSession = true
             accessibilityController.onSessionEnded()
-            viewModel?.resetSession()
+            viewModel?.abortCurrentSession(reason = "user_navigated_back")
             onBack()
         }
     }

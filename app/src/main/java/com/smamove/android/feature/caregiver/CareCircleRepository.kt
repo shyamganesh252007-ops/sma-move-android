@@ -262,6 +262,147 @@ class CareCircleRepository(
     }
 
     /**
+     * Identity-aware search for registered healthcare professionals.
+     */
+    suspend fun searchProfessionals(query: String): NetworkResult<List<DirectoryProfessionalItem>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.searchProfessionals(query)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.professionals, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to search healthcare professionals." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient sends a pending connection request to a selected healthcare professional.
+     */
+    suspend fun requestProfessionalConnection(
+        professionalUserId: Int,
+        clinicalScope: String = "Physical Therapy & Respiratory Monitoring"
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.authorizeHealthcareProfessional(
+                AuthorizeProfessionalRequest(
+                    professionalUserId = professionalUserId,
+                    action = "request",
+                    clinicalScope = clinicalScope
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to send connection request." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver retrieves incoming active invitations addressed to them.
+     */
+    suspend fun getIncomingInvitations(): NetworkResult<List<InvitationPreviewData>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getIncomingCaregiverInvitations()
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.invitations, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load incoming invitations." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient authorizes a healthcare professional for clinical monitoring.
+     */
+    suspend fun authorizeProfessional(
+        professionalUserId: Int,
+        clinicalScope: String = "Physical Therapy & Respiratory Monitoring",
+        clinicalNotesAccess: Boolean = false,
+        carePlanManageAccess: Boolean = false
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.authorizeHealthcareProfessional(
+                AuthorizeProfessionalRequest(
+                    professionalUserId = professionalUserId,
+                    action = "authorize",
+                    clinicalScope = clinicalScope,
+                    clinicalNotesAccess = clinicalNotesAccess,
+                    carePlanManageAccess = carePlanManageAccess
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to authorize healthcare professional." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Patient revokes clinical access for a healthcare professional.
+     */
+    suspend fun revokeProfessional(
+        professionalUserId: Int,
+        reason: String? = null
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.authorizeHealthcareProfessional(
+                AuthorizeProfessionalRequest(
+                    professionalUserId = professionalUserId,
+                    action = "revoke",
+                    reason = reason
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to revoke clinical access." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
      * Caregiver retrieves authorized patients list (GET /api/caregiver/patients.php).
      */
     suspend fun getCaregiverPatients(): NetworkResult<CaregiverPatientsListData> = withContext(ioDispatcher) {
@@ -348,6 +489,38 @@ class CareCircleRepository(
                 NetworkResult.Success(response.data, response.message)
             } else {
                 NetworkResult.Error(response.message.ifBlank { "Unable to load wellbeing updates." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    /**
+     * Caregiver assists/toggles a permitted care task for an authorized patient.
+     */
+    suspend fun assistPatientTask(
+        patientId: Int,
+        taskId: Int,
+        isCompleted: Boolean
+    ): NetworkResult<ToggleTaskData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.toggleCareTask(
+                ToggleTaskRequest(
+                    taskId = taskId,
+                    isCompleted = isCompleted,
+                    patientId = patientId
+                )
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to update patient task." })
             }
         } catch (e: HttpException) {
             handleHttpException(e, requestEpoch)

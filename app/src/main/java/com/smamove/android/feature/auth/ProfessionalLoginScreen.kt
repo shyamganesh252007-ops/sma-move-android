@@ -391,7 +391,8 @@ fun ProfessionalLoginScreen(
                             else -> {
                                 viewModel.submitLogin(
                                     normalizedEmail,
-                                    password
+                                    password,
+                                    expectedRole = "professional"
                                 )
                             }
                         }

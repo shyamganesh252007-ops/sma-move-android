@@ -135,11 +135,21 @@ class SessionRestorationManager(
                     if (result.statusCode == 401) {
                         SessionRestorationState.Unauthenticated
                     } else {
-                        SessionRestorationState.NetworkUnavailable(
-                            result.message.ifBlank {
-                                "Unable to connect to SMA-Move care server. Please check your network connection."
-                            }
-                        )
+                        // Verify backend infrastructure health before displaying Care Service Unavailable
+                        val healthResult = authRepository.checkHealth()
+                        if (healthResult is NetworkResult.Error) {
+                            SessionRestorationState.NetworkUnavailable(
+                                healthResult.message.ifBlank {
+                                    result.message.ifBlank {
+                                        "Unable to connect to SMA-Move care server. Please check your network connection."
+                                    }
+                                }
+                            )
+                        } else {
+                            // Backend is operational, but this specific stored session is invalid or rejected.
+                            // Fall back cleanly to Unauthenticated instead of blocking the app with service unavailable.
+                            SessionRestorationState.Unauthenticated
+                        }
                     }
                 }
                 is NetworkResult.Loading -> SessionRestorationState.Checking

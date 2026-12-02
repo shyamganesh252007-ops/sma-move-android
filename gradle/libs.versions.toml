@@ -18,6 +18,7 @@ kotlinxSerialization = "1.7.3"
 securityCrypto = "1.1.0-alpha06"
 camerax = "1.3.4"
 mediapipeTasksVision = "0.10.14"
+mlkitTextRecognition = "16.0.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -58,6 +59,9 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 
 # MediaPipe Tasks Vision
 mediapipe-tasks-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediapipeTasksVision" }
+
+# Google ML Kit Text Recognition (on-device Latin script)
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

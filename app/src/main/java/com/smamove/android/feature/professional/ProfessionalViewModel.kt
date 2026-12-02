@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smamove.android.core.network.NetworkResult
 import com.smamove.android.core.network.dto.AuthorizedPatientItem
+import com.smamove.android.core.network.dto.PendingProfessionalRequestItem
 import com.smamove.android.core.network.dto.ProfessionalDocumentData
 import com.smamove.android.feature.auth.AuthRepository
 import com.smamove.android.feature.records.DocumentFileValidator
@@ -43,6 +44,7 @@ data class ProfessionalUiState(
     val submittedAt: String? = null,
     val documents: List<ProfessionalDocumentData> = emptyList(),
     val authorizedPatients: List<AuthorizedPatientItem> = emptyList(),
+    val pendingRequests: List<PendingProfessionalRequestItem> = emptyList(),
     val patientsNotice: String? = null,
     val isUploadingDocument: Boolean = false,
     val uploadingDocType: String? = null,
@@ -156,6 +158,7 @@ class ProfessionalViewModel(
                     _uiState.update {
                         it.copy(
                             authorizedPatients = patientsRes.data.patients,
+                            pendingRequests = patientsRes.data.pendingRequests,
                             patientsNotice = patientsRes.data.notice,
                             error = null
                         )
@@ -367,7 +370,58 @@ class ProfessionalViewModel(
         _uiState.update { it.copy(submissionSuccess = false, message = null) }
     }
 
+    fun respondToPatientRequest(patientUserId: Int, action: String) {
+        viewModelScope.launch {
+            val res = withContext(ioDispatcher) {
+                professionalRepository.respondToPatientRequest(patientUserId, action)
+            }
+            when (res) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            message = if (action == "accept") "Patient connection accepted." else "Patient request declined.",
+                            error = null
+                        )
+                    }
+                    loadPatients()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
     fun clearError() {
         _uiState.update { it.copy(error = null) }
+    }
+
+    fun cacheDraftCredentials(
+        professionCategory: String,
+        registrationNumber: String,
+        councilName: String,
+        stateJurisdiction: String,
+        nmrId: String,
+        hprId: String,
+        institutionName: String,
+        specialty: String
+    ) {
+        _uiState.update {
+            it.copy(
+                professionCategory = professionCategory.ifBlank { it.professionCategory },
+                registrationNumber = registrationNumber.ifBlank { it.registrationNumber },
+                councilName = councilName.ifBlank { it.councilName },
+                stateJurisdiction = stateJurisdiction.ifBlank { it.stateJurisdiction },
+                nmrId = nmrId.ifBlank { it.nmrId },
+                hprId = hprId.ifBlank { it.hprId },
+                institutionName = institutionName.ifBlank { it.institutionName },
+                specialty = specialty.ifBlank { it.specialty }
+            )
+        }
+    }
+
+    fun clearInMemorySession() {
+        _uiState.value = ProfessionalUiState(isLoading = false)
     }
 }

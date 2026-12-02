@@ -1,21 +1,45 @@
 package com.smamove.android.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ============================================================
-// SMA-Move CalmCare 2.0 Design System — Central Palette Tokens
+// SMA-Move CalmCare 3.0 Design System — Central Palette Tokens
 // ============================================================
 
-// CalmCare 2.0 Core Signature Palette
-val CalmDeepOcean = Color(0xFF315C65)   // Deep Ocean — Primary Clinical & Calm Anchor
-val CalmMutedSage = Color(0xFF8FAFA5)   // Muted Sage — Soft Clinical Secondary
-val CalmWarmIvory = Color(0xFFF7F6F1)   // Warm Ivory — Organic Reassuring Surface
-val CalmSoftMist = Color(0xFFE8F0EF)    // Soft Mist — Background Wash & Card Base
-val CalmSlateInk = Color(0xFF293A40)    // Slate Ink — Maximum Legibility Typography
-val CalmGentleBlue = Color(0xFFB9D4DF)  // Gentle Blue — Calming Accent & Glass Highlight
+// CalmCare 3.0 Core Signature Palette
+val CalmDeepOcean = Color(0xFF315C65)      // Deep Ocean — Primary Clinical & Calm Anchor
+val CalmPremiumTeal = Color(0xFF258F88)    // Premium Teal — Hero & Radiant Accent
+val CalmMint = Color(0xFFB8E2D8)           // Mint — Fresh Healing Accent
+val CalmSoftMint = Color(0xFFE7F4F0)       // Soft Mint — Health Cards & Selected Pills
+val CalmGentleBlue = Color(0xFFB9D4DF)     // Gentle Blue — Calming Accent & Glass Highlight
+val CalmSoftLavender = Color(0xFFDCDDF7)   // Soft Lavender — Secondary Gradient Companion
+val CalmWarmIvory = Color(0xFFF7F6F1)      // Warm Ivory — Organic Reassuring Surface
+val CalmSlateInk = Color(0xFF293A40)       // Slate Ink — Maximum Legibility Typography
+val CalmMutedSage = Color(0xFF8FAFA5)      // Muted Sage — Soft Clinical Secondary
+val CalmSoftMist = Color(0xFFE8F0EF)       // Soft Mist — Background Wash & Card Base
+
+// CalmCare 3.0 Signature Gradients
+val CalmHeroGradient = Brush.linearGradient(
+    colors = listOf(CalmDeepOcean, CalmPremiumTeal)
+)
+val CalmSecondaryGradient = Brush.linearGradient(
+    colors = listOf(CalmGentleBlue, CalmSoftLavender)
+)
+val CalmSupportGradient = Brush.linearGradient(
+    colors = listOf(CalmSoftMint, Color(0xFFF4FAF8))
+)
+
+// Dark Mode Palette Tokens (Deep Teal-Charcoal & Layered Dark Surfaces)
+val CalmDarkBackground = Color(0xFF111A1C)
+val CalmDarkSurface = Color(0xFF182427)
+val CalmDarkSurfaceVariant = Color(0xFF1F2F33)
+val CalmDarkSurfaceContainerHigh = Color(0xFF273A3E)
+val CalmDarkOutline = Color(0xFF384E53)
+val CalmDarkOutlineVariant = Color(0xFF28383C)
 
 // Primary Ocean/Teal & Variations
-val CalmPrimaryTeal = Color(0xFF315C65) // Aligned to Deep Ocean for CalmCare 2.0
+val CalmPrimaryTeal = CalmPremiumTeal
 val CalmDeepTeal = Color(0xFF315C65)
 val CalmSoftTeal = Color(0xFFDCEBEC)
 val CalmTealDarkContainer = Color(0xFF203F46)
@@ -28,12 +52,19 @@ val CalmWarmSurface = Color(0xFFFAF9F5)
 val CalmSurfaceContainerLow = Color(0xFFF2F6F5) // Soft Mist low container
 val CalmSurfaceContainerHigh = Color(0xFFE4ECEB)
 
-// Liquid Glass Tokens
-val CalmGlassFillLight = Color(0xEDFFFFFF) // 93% white fill for optical clarity
-val CalmGlassFillDark = Color(0xD81E292C)  // Translucent dark slate
-val CalmGlassBorderLight = Color(0xA8FFFFFF) // Hairline specular white reflection
-val CalmGlassBorderSubtle = Color(0x408FAFA5) // Hairline sage border
-val CalmGlassBorderDark = Color(0x38B9D4DF)  // Subtle blue-slate rim
+// Liquid Glass Tokens (Subtle Translucent Depth)
+val CalmGlassFillLight = Color(0xE8FFFFFF) // 91% white fill for subtle translucency + clinical contrast
+val CalmGlassFillDark = Color(0xDC182427)  // 86% deep teal-slate surface
+val CalmGlassBorderLight = Color(0xB8FFFFFF) // Hairline specular white reflection
+val CalmGlassBorderSubtle = Color(0x458FAFA5) // Hairline sage border
+val CalmGlassBorderDark = Color(0x70384E53)  // Subtle teal-slate rim
+
+val CalmGlassGradientLight = Brush.linearGradient(
+    colors = listOf(Color(0xF2FFFFFF), Color(0xDCE7F4F0))
+)
+val CalmGlassGradientDark = Brush.linearGradient(
+    colors = listOf(Color(0xE01F2F33), Color(0xD8182427))
+)
 
 // Typography & Content
 val CalmPrimaryText = Color(0xFF293A40) // Slate Ink

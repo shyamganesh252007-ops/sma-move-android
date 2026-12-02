@@ -364,6 +364,9 @@ class ProfileViewModelTest {
     // =========================================================================
 
     private class FakeApiService : ApiService {
+        override suspend fun checkHealth(): ApiResponse<HealthCheckData> =
+            ApiResponse(success = true, message = "OK", data = HealthCheckData())
+
         var getCurrentUserHandler: (suspend () -> ApiResponse<UserData>)? = null
         var getCurrentUserCallCount = 0
 

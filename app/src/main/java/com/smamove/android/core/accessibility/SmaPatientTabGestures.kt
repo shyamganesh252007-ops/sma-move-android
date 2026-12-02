@@ -103,29 +103,29 @@ fun Modifier.smaPatientTabSwipeGesture(
 
 internal fun getNextDestination(current: SmaNavDestination): SmaNavDestination? = when (current) {
     SmaNavDestination.HOME -> SmaNavDestination.CARE_PLAN
-    SmaNavDestination.CARE_PLAN -> SmaNavDestination.WELLBEING
-    SmaNavDestination.WELLBEING -> SmaNavDestination.PROFILE
+    SmaNavDestination.CARE_PLAN -> SmaNavDestination.HEALTH
+    SmaNavDestination.HEALTH -> SmaNavDestination.PROFILE
     SmaNavDestination.PROFILE -> null
 }
 
 internal fun getPreviousDestination(current: SmaNavDestination): SmaNavDestination? = when (current) {
     SmaNavDestination.HOME -> null
     SmaNavDestination.CARE_PLAN -> SmaNavDestination.HOME
-    SmaNavDestination.WELLBEING -> SmaNavDestination.CARE_PLAN
-    SmaNavDestination.PROFILE -> SmaNavDestination.WELLBEING
+    SmaNavDestination.HEALTH -> SmaNavDestination.CARE_PLAN
+    SmaNavDestination.PROFILE -> SmaNavDestination.HEALTH
 }
 
 internal fun getDestinationLabel(destination: SmaNavDestination): String = when (destination) {
     SmaNavDestination.HOME -> "Home"
     SmaNavDestination.CARE_PLAN -> "Daily Care Plan"
-    SmaNavDestination.WELLBEING -> "Wellbeing Journal"
+    SmaNavDestination.HEALTH -> "Health and Progress"
     SmaNavDestination.PROFILE -> "Profile and Settings"
 }
 
 internal fun getShortDestinationLabel(destination: SmaNavDestination): String = when (destination) {
     SmaNavDestination.HOME -> "Home"
     SmaNavDestination.CARE_PLAN -> "Care Plan"
-    SmaNavDestination.WELLBEING -> "Journal"
+    SmaNavDestination.HEALTH -> "Health"
     SmaNavDestination.PROFILE -> "Profile"
 }
 

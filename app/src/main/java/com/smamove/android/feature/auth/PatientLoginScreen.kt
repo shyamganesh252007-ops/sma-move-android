@@ -118,7 +118,7 @@ fun PatientLoginScreen(
             viewModel.clearError()
         },
         onSignIn = {
-            viewModel.submitLogin(email.trim(), password)
+            viewModel.submitLogin(email.trim(), password, expectedRole = "patient")
         },
         onNavigateBack = onNavigateBack,
         onNavigateToRegistration = onNavigateToRegistration

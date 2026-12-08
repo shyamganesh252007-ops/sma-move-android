@@ -1,5 +1,7 @@
 package com.smamove.android.feature.patient
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -80,6 +82,7 @@ fun PatientDashboardScreen(
     val accessibilityState = LocalSmaAccessibility.current
     val uiState = dashboardViewModel?.uiState?.collectAsState()?.value
     val dashboardData = (uiState as? PatientDashboardUiState.Success)?.data
+    var showEmergencyDialog by remember { mutableStateOf(false) }
 
     val journalEntries by journalViewModel.entriesState.collectAsState()
     val sevenDaysAgo = remember { System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000 }
@@ -403,7 +406,7 @@ fun PatientDashboardScreen(
                                         title = "Emergency",
                                         subtitle = "${emergencyContact?.name}: ${emergencyContact?.phone ?: "On file"}",
                                         icon = Icons.Default.Phone,
-                                        onClick = {}
+                                        onClick = { showEmergencyDialog = true }
                                     )
                                 } else {
                                     Spacer(modifier = Modifier.weight(1f))
@@ -422,6 +425,49 @@ fun PatientDashboardScreen(
                 }
             }
         }
+    }
+
+    val emergencyContact = dashboardData?.patient?.emergencyContact
+    if (showEmergencyDialog && emergencyContact != null) {
+        val phone = emergencyContact.phone?.trim().orEmpty()
+        AlertDialog(
+            onDismissRequest = { showEmergencyDialog = false },
+            title = {
+                Text("Emergency Contact", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = emergencyContact.name ?: "Designated Contact",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (phone.isNotBlank()) phone else "No phone number on file.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                if (phone.isNotBlank()) {
+                    Button(
+                        onClick = {
+                            showEmergencyDialog = false
+                            val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+                            context.startActivity(dialIntent)
+                        }
+                    ) {
+                        Text("Open Dialer")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmergencyDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 
@@ -950,16 +996,15 @@ private fun UpcomingAppointmentCard(
 
 @Composable
 private fun DashboardLoadingState(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CalmLoadingIndicator(message = "Loading your care space...")
-        }
+        SmaLoadingSkeletonCard(lines = 2)
+        SmaLoadingSkeletonCard(lines = 3)
+        SmaLoadingSkeletonCard(lines = 2)
     }
 }
 
@@ -1096,7 +1141,7 @@ private fun HomeQuickActionsCard(
         shadowElevation = if (accessibility.highContrast) 2.dp else 4.dp
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -1109,7 +1154,7 @@ private fun HomeQuickActionsCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 QuickActionItem(
                     title = "Care Plan",
@@ -1177,7 +1222,7 @@ private fun QuickActionItem(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 12.dp, horizontal = 4.dp),
+                .padding(vertical = 10.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -1185,14 +1230,18 @@ private fun QuickActionItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = colors.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    letterSpacing = (-0.2).sp
+                ),
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onPrimaryContainer,
+                softWrap = false,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -31,6 +31,7 @@ data class ProfessionalVerificationStatusData(
     @SerialName("specialty") val specialty: String? = null,
     @SerialName("professional_title") val professionalTitle: String? = null,
     @SerialName("qualification") val qualification: String? = null,
+    @Serializable(with = FlexibleBooleanSerializer::class)
     @SerialName("can_access_clinical_records") val canAccessClinicalRecords: Boolean = false,
     @SerialName("verified_at") val verifiedAt: String? = null,
     @SerialName("verification_notes") val verificationNotes: String? = null,
@@ -60,7 +61,9 @@ data class AuthorizedPatientItem(
     @SerialName("patient_name") val patientName: String = "",
     @SerialName("patient_email") val patientEmail: String? = null,
     @SerialName("clinical_scope") val clinicalScope: String? = null,
+    @Serializable(with = FlexibleBooleanSerializer::class)
     @SerialName("clinical_notes_access") val clinicalNotesAccess: Boolean = false,
+    @Serializable(with = FlexibleBooleanSerializer::class)
     @SerialName("care_plan_manage_access") val carePlanManageAccess: Boolean = false,
     @SerialName("authorized_at") val authorizedAt: String? = null,
     @SerialName("preferred_language") val preferredLanguage: String? = null,
@@ -74,15 +77,33 @@ data class PendingProfessionalRequestItem(
     @SerialName("access_id") val accessId: Int = 0,
     @SerialName("patient_user_id") val patientUserId: Int = 0,
     @SerialName("patient_name") val patientName: String = "",
-    @SerialName("clinical_scope") val clinicalScope: String? = null
+    @SerialName("clinical_scope") val clinicalScope: String? = null,
+    @SerialName("requested_at") val requestedAt: String? = null,
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    @SerialName("clinical_consent_granted") val clinicalConsentGranted: Boolean = false
+)
+
+@Serializable
+data class ProfessionalConnectionHistoryItem(
+    @SerialName("access_id") val accessId: Int = 0,
+    @SerialName("patient_user_id") val patientUserId: Int = 0,
+    @SerialName("patient_name") val patientName: String = "",
+    @SerialName("access_status") val accessStatus: String = "pending",
+    @SerialName("clinical_scope") val clinicalScope: String? = null,
+    @SerialName("requested_at") val requestedAt: String? = null,
+    @SerialName("authorized_at") val authorizedAt: String? = null,
+    @SerialName("revoked_at") val revokedAt: String? = null,
+    @SerialName("revocation_reason") val revocationReason: String? = null
 )
 
 @Serializable
 data class ProfessionalPatientsListData(
     @SerialName("verification_status") val verificationStatus: String = "not_submitted",
+    @Serializable(with = FlexibleBooleanSerializer::class)
     @SerialName("is_verified") val isVerified: Boolean = false,
     @SerialName("patients") val patients: List<AuthorizedPatientItem> = emptyList(),
     @SerialName("pending_requests") val pendingRequests: List<PendingProfessionalRequestItem> = emptyList(),
+    @SerialName("connection_history") val connectionHistory: List<ProfessionalConnectionHistoryItem> = emptyList(),
     @SerialName("total_count") val totalCount: Int = 0,
     @SerialName("notice") val notice: String? = null
 )
@@ -98,6 +119,7 @@ data class DirectoryProfessionalItem(
     @SerialName("council_name") val councilName: String? = null,
     @SerialName("state_jurisdiction") val stateJurisdiction: String? = null,
     @SerialName("verification_status") val verificationStatus: String = "not_submitted",
+    @Serializable(with = FlexibleBooleanSerializer::class)
     @SerialName("is_verified") val isVerified: Boolean = false
 )
 
@@ -136,4 +158,22 @@ data class AuthorizeProfessionalRequest(
     @SerialName("clinical_notes_access") val clinicalNotesAccess: Boolean = false,
     @SerialName("care_plan_manage_access") val carePlanManageAccess: Boolean = false,
     @SerialName("reason") val reason: String? = null
+)
+
+@Serializable
+data class PatientClinicalDataResponse(
+    @SerialName("patient_id") val patientId: Int = 0,
+    @SerialName("patient_name") val patientName: String = "",
+    @SerialName("date_of_birth") val dateOfBirth: String? = null,
+    @SerialName("preferred_language") val preferredLanguage: String? = null,
+    @SerialName("emergency_contact") val emergencyContact: EmergencyContactData? = null,
+    @SerialName("clinical_monitoring_status") val clinicalMonitoringStatus: String = "authorized",
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    @SerialName("clinical_notes_access") val clinicalNotesAccess: Boolean = false,
+    @Serializable(with = FlexibleBooleanSerializer::class)
+    @SerialName("care_plan_manage_access") val carePlanManageAccess: Boolean = false,
+    @SerialName("care_plan_today") val carePlanToday: CarePlanSummaryData? = null,
+    @SerialName("recent_wellbeing_checkins") val recentWellbeingCheckins: List<JournalEntryData> = emptyList(),
+    @SerialName("recent_movetrack_sessions") val recentMoveTrackSessions: List<MoveTrackSessionData> = emptyList(),
+    @SerialName("data_scope_notice") val dataScopeNotice: String? = null
 )

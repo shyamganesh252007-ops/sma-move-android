@@ -36,7 +36,9 @@ data class PoseDetectionResult(
     val timestampMs: Long,
     val inferenceTimeMs: Long,
     val imageWidth: Int = 0,
-    val imageHeight: Int = 0
+    val imageHeight: Int = 0,
+    val candidatePoses: List<List<PoseLandmarkPoint>> =
+        if (landmarks.isNotEmpty()) listOf(landmarks) else emptyList()
 )
 
 /**
@@ -88,7 +90,7 @@ class MediaPipePoseDetector(
             val options = PoseLandmarker.PoseLandmarkerOptions.builder()
                 .setBaseOptions(baseOptionsBuilder.build())
                 .setRunningMode(RunningMode.LIVE_STREAM)
-                .setNumPoses(1)
+                .setNumPoses(2)
                 .setMinPoseDetectionConfidence(minDetectionConfidence)
                 .setMinTrackingConfidence(minTrackingConfidence)
                 .setMinPosePresenceConfidence(minPresenceConfidence)
@@ -153,25 +155,27 @@ class MediaPipePoseDetector(
             return
         }
 
-        val firstPerson = landmarksList[0]
-        val landmarkPoints = firstPerson.mapIndexed { index, landmark ->
-            PoseLandmarkPoint(
-                index = index,
-                x = landmark.x(),
-                y = landmark.y(),
-                z = landmark.z(),
-                visibility = if (landmark.visibility().isPresent) landmark.visibility().get() else 1f,
-                presence = if (landmark.presence().isPresent) landmark.presence().get() else 1f
-            )
+        val candidatePoses = landmarksList.map { personLandmarks ->
+            personLandmarks.mapIndexed { index, landmark ->
+                PoseLandmarkPoint(
+                    index = index,
+                    x = landmark.x(),
+                    y = landmark.y(),
+                    z = landmark.z(),
+                    visibility = if (landmark.visibility().isPresent) landmark.visibility().get() else 1f,
+                    presence = if (landmark.presence().isPresent) landmark.presence().get() else 1f
+                )
+            }
         }
 
         onResult(
             PoseDetectionResult(
-                landmarks = landmarkPoints,
+                landmarks = candidatePoses.firstOrNull() ?: emptyList(),
                 timestampMs = result.timestampMs(),
                 inferenceTimeMs = 0L,
                 imageWidth = inputImage.width,
-                imageHeight = inputImage.height
+                imageHeight = inputImage.height,
+                candidatePoses = candidatePoses
             )
         )
     }

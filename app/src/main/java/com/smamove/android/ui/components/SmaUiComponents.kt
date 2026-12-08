@@ -2,8 +2,12 @@ package com.smamove.android.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import com.smamove.android.ui.animations.SmaMotion
@@ -235,8 +239,8 @@ fun <T> SmaRoleBottomNavigationBar(
             Color.White
         },
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = if (accessibility.highContrast) 2.dp else 10.dp,
-        tonalElevation = 2.dp,
+        shadowElevation = if (accessibility.highContrast) 1.dp else 4.dp,
+        tonalElevation = 1.dp,
         border = BorderStroke(
             width = if (accessibility.highContrast) 2.dp else 1.dp,
             color = if (accessibility.highContrast) {
@@ -280,10 +284,8 @@ fun <T> SmaRoleBottomNavigationBar(
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(24.dp))
                     .background(
-                        if (accessibility.highContrast) {
+                        if (accessibility.highContrast || calmColors.isDark) {
                             MaterialTheme.colorScheme.primaryContainer
-                        } else if (calmColors.isDark) {
-                            Color(0xFF1B383C)
                         } else {
                             CalmSoftMint
                         }
@@ -292,10 +294,8 @@ fun <T> SmaRoleBottomNavigationBar(
                         width = if (accessibility.highContrast) 2.dp else 1.dp,
                         color = if (accessibility.highContrast) {
                             MaterialTheme.colorScheme.primary
-                        } else if (calmColors.isDark) {
-                            CalmMint.copy(alpha = 0.35f)
                         } else {
-                            CalmPremiumTeal.copy(alpha = 0.20f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                         },
                         shape = RoundedCornerShape(24.dp)
                     )
@@ -714,11 +714,12 @@ fun SmaPrimaryButton(
             .focusable()
             .semantics { role = Role.Button },
         shape = CalmShapes.Control,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.outline
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         )
     ) {
         Row(
@@ -736,7 +737,9 @@ fun SmaPrimaryButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1233,6 +1236,63 @@ fun SmaInfoCallout(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Lightweight skeleton placeholder card for slow-network loading states.
+ * Respects reduced-motion settings without heavy shader overhead.
+ */
+@Composable
+fun SmaLoadingSkeletonCard(
+    modifier: Modifier = Modifier,
+    lines: Int = 2
+) {
+    val isReducedMotion = rememberSmaReducedMotion()
+    val alpha = if (isReducedMotion) {
+        0.55f
+    } else {
+        val transition = rememberInfiniteTransition(label = "skeletonPulse")
+        val animated by transition.animateFloat(
+            initialValue = 0.42f,
+            targetValue = 0.78f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "skeletonAlpha"
+        )
+        animated
+    }
+    val placeholderColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha)
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CalmShapes.CardLarge,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.55f)
+                    .height(16.dp)
+                    .clip(CircleShape)
+                    .background(placeholderColor)
+            )
+            repeat(lines.coerceAtLeast(1)) { idx ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(if (idx % 2 == 0) 0.92f else 0.72f)
+                        .height(12.dp)
+                        .clip(CircleShape)
+                        .background(placeholderColor)
                 )
             }
         }

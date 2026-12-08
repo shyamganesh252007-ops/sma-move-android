@@ -105,30 +105,39 @@ class ProfilePictureStorage(
          * Factory method creating a storage instance backed by the application's internal filesDir
          * and Keystore-backed EncryptedSharedPreferences for revision and sync metadata.
          */
+        @Volatile
+        private var cachedInstance: ProfilePictureStorage? = null
+
         fun create(context: Context): ProfilePictureStorage {
-            val dir = File(context.applicationContext.filesDir, AVATARS_DIR_NAME)
-            if (!dir.exists()) {
-                dir.mkdirs()
-            }
-            val prefs = try {
-                val masterKey = MasterKey.Builder(context.applicationContext)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                EncryptedSharedPreferences.create(
-                    context.applicationContext,
-                    "sma_avatar_sync_encrypted_prefs",
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-            } catch (e: Exception) {
-                try {
-                    context.applicationContext.getSharedPreferences("sma_avatar_sync_prefs", Context.MODE_PRIVATE)
-                } catch (e2: Exception) {
-                    null
+            cachedInstance?.let { return it }
+            return synchronized(this) {
+                cachedInstance?.let { return@synchronized it }
+                val appContext = context.applicationContext
+                val dir = File(appContext.filesDir, AVATARS_DIR_NAME)
+                if (!dir.exists()) {
+                    dir.mkdirs()
                 }
+                val prefs = try {
+                    val masterKey = MasterKey.Builder(appContext)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build()
+                    EncryptedSharedPreferences.create(
+                        appContext,
+                        "sma_avatar_sync_encrypted_prefs",
+                        masterKey,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                } catch (e: Exception) {
+                    try {
+                        appContext.getSharedPreferences("sma_avatar_sync_prefs", Context.MODE_PRIVATE)
+                    } catch (e2: Exception) {
+                        null
+                    }
+                }
+                ProfilePictureStorage(dir, sharedMemoryCache, sharedPreferences = prefs)
+                    .also { cachedInstance = it }
             }
-            return ProfilePictureStorage(dir, sharedMemoryCache, sharedPreferences = prefs)
         }
 
         /**

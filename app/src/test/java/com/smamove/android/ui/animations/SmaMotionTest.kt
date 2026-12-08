@@ -33,7 +33,7 @@ class SmaMotionTest {
     @Test
     fun motionDistancesAndScales_complyWithCalmGuidelines() {
         assertEquals(8, SmaMotion.CARD_OFFSET)
-        assertEquals(40, SmaMotion.NAV_SLIDE_OFFSET_PX)
+        assertEquals(24, SmaMotion.NAV_SLIDE_OFFSET_PX)
         assertEquals(0.98f, SmaMotion.PRESS_SCALE, 0.001f)
     }
 

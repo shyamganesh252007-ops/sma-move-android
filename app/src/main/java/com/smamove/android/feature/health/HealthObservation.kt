@@ -26,6 +26,9 @@ data class HealthObservation(
     val breathingNotes: String = "",
     val eatingAndSwallowing: String = "",
     val eatingNotes: String = "",
+    val emotionalWellbeing: String = "",
+    val emotionalNotes: String = "",
+    val whatWouldHelpToday: List<String> = emptyList(),
     val generalNotes: String = "",
     val isOptedInToShare: Boolean = false,
     val migratedFromJournal: Boolean = false
@@ -35,6 +38,7 @@ data class HealthObservation(
             eatingAndSwallowing in setOf("Mild difficulty", "Choking / coughing")
 
     fun summaryTags(): List<Pair<String, String>> = buildList {
+        if (emotionalWellbeing.isNotBlank()) add("Emotional" to emotionalWellbeing)
         if (comfortAndPain.isNotBlank()) add("Comfort & Pain" to comfortAndPain)
         if (energyAndFatigue.isNotBlank()) add("Energy & Fatigue" to energyAndFatigue)
         if (movementAndMobility.isNotBlank()) add("Movement & Mobility" to movementAndMobility)

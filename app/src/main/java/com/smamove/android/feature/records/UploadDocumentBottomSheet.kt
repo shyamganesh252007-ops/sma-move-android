@@ -420,27 +420,34 @@ fun UploadDocumentBottomSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Box(
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(200.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surface),
-                            contentAlignment = Alignment.Center
+                                .heightIn(min = 220.dp, max = 300.dp),
+                            shape = CalmShapes.CardSubtle,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
-                            val bmp = capturedPreviewBitmap
-                            if (bmp != null && !bmp.isRecycled) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Captured medical document preview",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(28.dp),
-                                    color = CalmPrimaryTeal
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val bmp = capturedPreviewBitmap
+                                if (bmp != null && !bmp.isRecycled) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "Captured medical document preview",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(28.dp),
+                                        color = CalmPrimaryTeal
+                                    )
+                                }
                             }
                         }
 

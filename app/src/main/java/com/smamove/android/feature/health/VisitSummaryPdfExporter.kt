@@ -5,7 +5,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import com.smamove.android.core.network.dto.MedicalDocumentDto
 import com.smamove.android.feature.careplan.CarePlanTask
+import com.smamove.android.feature.records.DocumentNameFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,7 +30,13 @@ object VisitSummaryPdfExporter {
         moveTrackSessionsCompleted: Int,
         includeObservations: Boolean,
         includeCarePlan: Boolean,
-        includeMoveTrack: Boolean
+        includeMoveTrack: Boolean,
+        questionsToAsk: String = "",
+        changesNoticed: String = "",
+        personalNotes: String = "",
+        selectedDocuments: List<MedicalDocumentDto> = emptyList(),
+        includeQuestionsAndNotes: Boolean = true,
+        includeSelectedDocuments: Boolean = true
     ): Result<Unit> {
         return try {
             val document = PdfDocument()
@@ -142,6 +150,41 @@ object VisitSummaryPdfExporter {
                         }
                         y += 6f
                     }
+                }
+            }
+
+            if (includeQuestionsAndNotes &&
+                (questionsToAsk.isNotBlank() || changesNoticed.isNotBlank() || personalNotes.isNotBlank())
+            ) {
+                ensureSpace(40f)
+                canvas.drawText("User-Entered Visit Preparation Notes", 40f, y, headerPaint)
+                y += 16f
+                if (questionsToAsk.isNotBlank()) {
+                    drawWrappedLine("Questions I want to ask: $questionsToAsk", bodyPaint)
+                    y += 4f
+                }
+                if (changesNoticed.isNotBlank()) {
+                    drawWrappedLine("Changes I have noticed: $changesNoticed", bodyPaint)
+                    y += 4f
+                }
+                if (personalNotes.isNotBlank()) {
+                    drawWrappedLine("Personal notes: $personalNotes", bodyPaint)
+                    y += 4f
+                }
+                y += 10f
+            }
+
+            if (includeSelectedDocuments && selectedDocuments.isNotEmpty()) {
+                ensureSpace(40f)
+                canvas.drawText("Selected Medical Documents (${selectedDocuments.size})", 40f, y, headerPaint)
+                y += 16f
+                selectedDocuments.forEach { doc ->
+                    val friendly = DocumentNameFormatter.formatDisplayName(
+                        rawFileName = doc.fileName,
+                        categoryLabel = doc.resolvedCategory.displayName,
+                        dateHint = doc.documentDate ?: doc.uploadedAt
+                    )
+                    drawWrappedLine("• ${doc.title} ($friendly • ${doc.resolvedCategory.displayName})", bodyPaint)
                 }
             }
 

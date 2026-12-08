@@ -4,81 +4,85 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ============================================================
-// SMA-Move CalmCare 3.0 Design System — Central Palette Tokens
+// SMA-Move Phase 5 Design System — Navy & Cobalt Healthcare Tokens
 // ============================================================
 
-// CalmCare 3.0 Core Signature Palette
-val CalmDeepOcean = Color(0xFF315C65)      // Deep Ocean — Primary Clinical & Calm Anchor
-val CalmPremiumTeal = Color(0xFF258F88)    // Premium Teal — Hero & Radiant Accent
-val CalmMint = Color(0xFFB8E2D8)           // Mint — Fresh Healing Accent
-val CalmSoftMint = Color(0xFFE7F4F0)       // Soft Mint — Health Cards & Selected Pills
-val CalmGentleBlue = Color(0xFFB9D4DF)     // Gentle Blue — Calming Accent & Glass Highlight
-val CalmSoftLavender = Color(0xFFDCDDF7)   // Soft Lavender — Secondary Gradient Companion
-val CalmWarmIvory = Color(0xFFF7F6F1)      // Warm Ivory — Organic Reassuring Surface
-val CalmSlateInk = Color(0xFF293A40)       // Slate Ink — Maximum Legibility Typography
-val CalmMutedSage = Color(0xFF8FAFA5)      // Muted Sage — Soft Clinical Secondary
-val CalmSoftMist = Color(0xFFE8F0EF)       // Soft Mist — Background Wash & Card Base
+// Light Theme Core Palette
+val CalmDeepOcean = Color(0xFF172B4D)      // Primary: Deep Navy
+val CalmPremiumTeal = Color(0xFF315B91)    // Secondary: Cobalt Blue
+val CalmMint = Color(0xFF8BB7EA)           // Dark Primary / Soft Highlight
+val CalmSoftMint = Color(0xFFE5EDF7)       // Secondary Surface / Selected Pills
+val CalmGentleBlue = Color(0xFF6B9BCB)     // Accent: Soft Blue
+val CalmSoftLavender = Color(0xFFD8E4F3)   // Subtle Accent Companion
+val CalmWarmIvory = Color(0xFFF4F6FA)      // Background: Porcelain
+val CalmSlateInk = Color(0xFF172B4D)       // Main Text: Deep Navy
+val CalmMutedSage = Color(0xFF64748B)      // Secondary Text: Cool Slate
+val CalmSoftMist = Color(0xFFE5EDF7)       // Secondary Surface Wash
 
-// CalmCare 3.0 Signature Gradients
+// Restrained Healthcare Gradients (used sparingly for hero accents only)
 val CalmHeroGradient = Brush.linearGradient(
     colors = listOf(CalmDeepOcean, CalmPremiumTeal)
 )
 val CalmSecondaryGradient = Brush.linearGradient(
-    colors = listOf(CalmGentleBlue, CalmSoftLavender)
+    colors = listOf(CalmSoftMint, Color(0xFFF4F6FA))
 )
 val CalmSupportGradient = Brush.linearGradient(
-    colors = listOf(CalmSoftMint, Color(0xFFF4FAF8))
+    colors = listOf(CalmSoftMint, Color(0xFFFFFFFF))
 )
 
-// Dark Mode Palette Tokens (Deep Teal-Charcoal & Layered Dark Surfaces)
-val CalmDarkBackground = Color(0xFF111A1C)
-val CalmDarkSurface = Color(0xFF182427)
-val CalmDarkSurfaceVariant = Color(0xFF1F2F33)
-val CalmDarkSurfaceContainerHigh = Color(0xFF273A3E)
-val CalmDarkOutline = Color(0xFF384E53)
-val CalmDarkOutlineVariant = Color(0xFF28383C)
+// Dark Mode Palette Tokens (Deep Navy Layered Surfaces)
+val CalmDarkBackground = Color(0xFF101A2B)
+val CalmDarkSurface = Color(0xFF1B2B42)
+val CalmDarkSurfaceVariant = Color(0xFF233650)
+val CalmDarkSurfaceContainerHigh = Color(0xFF2A405E)
+val CalmDarkOutline = Color(0xFF3A5275)
+val CalmDarkOutlineVariant = Color(0xFF2B3E5A)
+val CalmDarkPrimary = Color(0xFF8BB7EA)
+val CalmDarkSecondary = Color(0xFFA9C7EA)
+val CalmDarkMainText = Color(0xFFF3F6FC)
+val CalmDarkSecondaryText = Color(0xFFB8C7DC)
 
-// Primary Ocean/Teal & Variations
-val CalmPrimaryTeal = CalmPremiumTeal
-val CalmDeepTeal = Color(0xFF315C65)
-val CalmSoftTeal = Color(0xFFDCEBEC)
-val CalmTealDarkContainer = Color(0xFF203F46)
-val CalmTealLight = Color(0xFF8FAFA5)
+// Primary Navy/Cobalt & Variations
+val CalmPrimaryTeal = CalmDeepOcean
+val CalmDeepTeal = CalmDeepOcean
+val CalmSoftTeal = CalmSoftMint
+val CalmTealDarkContainer = Color(0xFF233650)
+val CalmTealLight = CalmGentleBlue
 
 // Background & Surfaces
-val CalmBackground = Color(0xFFF7F6F1) // Warm Ivory base for organic comfort
-val CalmSurface = Color(0xFFFFFFFF)
-val CalmWarmSurface = Color(0xFFFAF9F5)
-val CalmSurfaceContainerLow = Color(0xFFF2F6F5) // Soft Mist low container
-val CalmSurfaceContainerHigh = Color(0xFFE4ECEB)
+val CalmBackground = Color(0xFFF4F6FA) // Porcelain
+val CalmSurface = Color(0xFFFFFFFF)    // Pure White
+val CalmWarmSurface = Color(0xFFF8FAFC)
+val CalmSurfaceContainerLow = Color(0xFFF4F6FA)
+val CalmSurfaceContainerHigh = Color(0xFFE5EDF7)
 
-// Liquid Glass Tokens (Subtle Translucent Depth)
-val CalmGlassFillLight = Color(0xE8FFFFFF) // 91% white fill for subtle translucency + clinical contrast
-val CalmGlassFillDark = Color(0xDC182427)  // 86% deep teal-slate surface
-val CalmGlassBorderLight = Color(0xB8FFFFFF) // Hairline specular white reflection
-val CalmGlassBorderSubtle = Color(0x458FAFA5) // Hairline sage border
-val CalmGlassBorderDark = Color(0x70384E53)  // Subtle teal-slate rim
+// Subtle Surface Tokens (restrained depth, clean readability)
+val CalmGlassFillLight = Color(0xFAFFFFFF)
+val CalmGlassFillDark = Color(0xF21B2B42)
+val CalmGlassBorderLight = Color(0xFFD8E2EF)
+val CalmGlassBorderSubtle = Color(0xFFE5EDF7)
+val CalmGlassBorderDark = Color(0xFF2E4361)
 
 val CalmGlassGradientLight = Brush.linearGradient(
-    colors = listOf(Color(0xF2FFFFFF), Color(0xDCE7F4F0))
+    colors = listOf(Color(0xFFFFFFFF), Color(0xFFF8FAFD))
 )
 val CalmGlassGradientDark = Brush.linearGradient(
-    colors = listOf(Color(0xE01F2F33), Color(0xD8182427))
+    colors = listOf(Color(0xFF1E2F47), Color(0xFF1B2B42))
 )
 
 // Typography & Content
-val CalmPrimaryText = Color(0xFF293A40) // Slate Ink
-val CalmSecondaryText = Color(0xFF5E7176) // High contrast secondary
-val CalmTertiaryText = Color(0xFF829498)
+val CalmPrimaryText = Color(0xFF172B4D)
+val CalmSecondaryText = Color(0xFF64748B)
+val CalmTertiaryText = Color(0xFF8494A7)
 
 // Borders & Dividers
-val CalmBorder = Color(0xFFD2DDDE)
-val CalmBorderSubtle = Color(0xFFE5ECEC)
+val CalmBorder = Color(0xFFD5DFEC)
+val CalmBorderSubtle = Color(0xFFE5EDF7)
 
-// Semantic Accents
-val CalmSuccess = Color(0xFF31785C)
-val CalmSuccessContainer = Color(0xFFDCEDE4)
-val CalmOnSuccessContainer = Color(0xFF1B4D39)
+// Semantic Accents (Positive Accent: Muted Emerald #2E8B83)
+val CalmSuccess = Color(0xFF2E8B83)
+val CalmSuccessContainer = Color(0xFFDFF2F0)
+val CalmOnSuccessContainer = Color(0xFF164F4A)
 
 val CalmWarning = Color(0xFF966326)
 val CalmWarningContainer = Color(0xFFFFEFCF)
@@ -88,35 +92,32 @@ val CalmError = Color(0xFFBA1A1A)
 val CalmErrorContainer = Color(0xFFFFDAD6)
 val CalmOnErrorContainer = Color(0xFF93000A)
 
-val CalmInfo = Color(0xFF366782)
-val CalmInfoContainer = Color(0xFFD8ECF8)
-val CalmOnInfoContainer = Color(0xFF183B4F)
+val CalmInfo = Color(0xFF315B91)
+val CalmInfoContainer = Color(0xFFE5EDF7)
+val CalmOnInfoContainer = Color(0xFF172B4D)
 
 // ============================================================
 // Backwards-Compatible Legacy Brand Mappings
 // ============================================================
 
-// Primary — CalmCare Teal
-val SagePrimary = CalmPrimaryTeal
+val SagePrimary = CalmDeepOcean
 val OnSagePrimary = Color(0xFFFFFFFF)
-val SagePrimaryContainer = CalmSoftTeal
-val OnSagePrimaryContainer = CalmDeepTeal
-val SagePrimaryFixed = CalmSoftTeal
-val SagePrimaryFixedDim = Color(0xFFBFD5D7)
-val OnSagePrimaryFixed = CalmDeepTeal
-val OnSagePrimaryFixedVariant = CalmDeepTeal
+val SagePrimaryContainer = CalmSoftMint
+val OnSagePrimaryContainer = CalmDeepOcean
+val SagePrimaryFixed = CalmSoftMint
+val SagePrimaryFixedDim = Color(0xFFC5D7EE)
+val OnSagePrimaryFixed = CalmDeepOcean
+val OnSagePrimaryFixedVariant = CalmDeepOcean
 
-// Secondary — Deep Teal
-val DeepOliveSecondary = CalmDeepTeal
+val DeepOliveSecondary = CalmPremiumTeal
 val OnDeepOliveSecondary = Color(0xFFFFFFFF)
-val OliveSecondaryContainer = CalmSoftTeal
+val OliveSecondaryContainer = CalmSoftMint
 val OnOliveSecondaryContainer = CalmPrimaryText
-val OliveSecondaryFixed = CalmSoftTeal
-val OliveSecondaryFixedDim = Color(0xFFC8DDDF)
+val OliveSecondaryFixed = CalmSoftMint
+val OliveSecondaryFixedDim = Color(0xFFC5D7EE)
 val OnOliveSecondaryFixed = CalmPrimaryText
-val OnOliveSecondaryFixedVariant = CalmDeepTeal
+val OnOliveSecondaryFixedVariant = CalmDeepOcean
 
-// Tertiary — Muted Terracotta & Neutral Slate
 val TerracottaTertiary = Color(0xFFA66854)
 val OnTerracottaTertiary = Color(0xFFFFFFFF)
 val TerracottaTertiaryContainer = Color(0xFFF2DFD7)
@@ -132,29 +133,29 @@ val OnWarmStone = CalmPrimaryText
 val OnWarmStoneVariant = CalmSecondaryText
 val SurfaceContainerLowest = CalmSurface
 val SurfaceContainerLow = CalmWarmSurface
-val SurfaceContainer = Color(0xFFF2F5F5)
-val SurfaceContainerHigh = Color(0xFFE8EEF0)
-val SurfaceContainerHighest = Color(0xFFDFE6E8)
-val SurfaceDim = Color(0xFFD4DCDE)
+val SurfaceContainer = Color(0xFFEEF3F9)
+val SurfaceContainerHigh = Color(0xFFE5EDF7)
+val SurfaceContainerHighest = Color(0xFFDCE6F4)
+val SurfaceDim = Color(0xFFD0DCEB)
 val SurfaceBright = CalmSurface
 
 // Inverse surfaces
 val InverseSurface = CalmPrimaryText
 val InverseOnSurface = CalmBackground
-val InversePrimary = CalmTealLight
+val InversePrimary = CalmDarkPrimary
 
 // Borders and surface tint
 val OutlineColor = CalmSecondaryText
 val OutlineVariantColor = CalmBorder
-val SurfaceTintColor = CalmPrimaryTeal
+val SurfaceTintColor = CalmPremiumTeal
 
 // Wellbeing and insight accents
-val LavenderAccent = Color(0xFF7E72A6)
-val LavenderContainer = Color(0xFFE8E3F4)
-val OnLavenderContainer = Color(0xFF41375C)
-val PowderBlueAccent = Color(0xFF4C7B9E)
-val PowderBlueContainer = Color(0xFFDDE8F4)
-val OnPowderBlueContainer = Color(0xFF22435F)
+val LavenderAccent = Color(0xFF6B7EB8)
+val LavenderContainer = Color(0xFFE8ECF8)
+val OnLavenderContainer = Color(0xFF28355E)
+val PowderBlueAccent = CalmPremiumTeal
+val PowderBlueContainer = CalmSoftMint
+val OnPowderBlueContainer = CalmDeepOcean
 val PeachAccent = Color(0xFFA66854)
 val PeachContainer = Color(0xFFF2DFD7)
 val OnPeachContainer = Color(0xFF5E392D)
@@ -175,9 +176,9 @@ val ClinicalErrorContainer = CalmErrorContainer
 val OnClinicalErrorContainer = CalmOnErrorContainer
 
 // Chart palette
-val ChartTeal = CalmPrimaryTeal
-val ChartBlue = Color(0xFF5A87B2)
-val ChartLavender = Color(0xFF8E80B4)
+val ChartTeal = CalmSuccess
+val ChartBlue = CalmPremiumTeal
+val ChartLavender = Color(0xFF6B9BCB)
 val ChartPeach = Color(0xFFB87860)
 val ChartMint = CalmSuccess
 val ChartNeutral = CalmSecondaryText

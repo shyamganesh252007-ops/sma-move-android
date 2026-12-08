@@ -5,9 +5,12 @@ import com.smamove.android.core.network.ApiClient
 import com.smamove.android.core.network.ApiErrorParser
 import com.smamove.android.core.network.ApiService
 import com.smamove.android.core.network.NetworkResult
+import com.smamove.android.core.network.dto.ForgotPasswordData
+import com.smamove.android.core.network.dto.ForgotPasswordRequest
 import com.smamove.android.core.network.dto.HealthCheckData
 import com.smamove.android.core.network.dto.LoginData
 import com.smamove.android.core.network.dto.LoginRequest
+import com.smamove.android.core.network.dto.ResetPasswordRequest
 import com.smamove.android.core.network.dto.SignupRequest
 import com.smamove.android.core.network.dto.UserData
 import com.smamove.android.core.network.dto.VerifyEmailRequest
@@ -175,6 +178,48 @@ class AuthRepository(
                 NetworkResult.Error(
                     message = response.message.ifBlank { "Email verification failed." }
                 )
+            }
+        } catch (e: HttpException) {
+            val parsed = e.response()?.let { ApiErrorParser.parseError(it) }
+            NetworkResult.Error(
+                message = parsed?.message ?: ApiErrorParser.getDefaultMessage(e.code()),
+                statusCode = e.code(),
+                throwable = e
+            )
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun requestPasswordReset(email: String): NetworkResult<ForgotPasswordData> {
+        return try {
+            val response = apiService.forgotPassword(ForgotPasswordRequest(email = email.trim()))
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(message = response.message.ifBlank { "Unable to request password reset." })
+            }
+        } catch (e: HttpException) {
+            val parsed = e.response()?.let { ApiErrorParser.parseError(it) }
+            NetworkResult.Error(
+                message = parsed?.message ?: ApiErrorParser.getDefaultMessage(e.code()),
+                statusCode = e.code(),
+                throwable = e
+            )
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun resetPassword(token: String, newPassword: String): NetworkResult<Unit> {
+        return try {
+            val response = apiService.resetPassword(
+                ResetPasswordRequest(token = token.trim(), newPassword = newPassword)
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(message = response.message.ifBlank { "Unable to reset password." })
             }
         } catch (e: HttpException) {
             val parsed = e.response()?.let { ApiErrorParser.parseError(it) }

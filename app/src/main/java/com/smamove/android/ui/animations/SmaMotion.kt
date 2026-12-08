@@ -9,6 +9,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -18,8 +19,15 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
 import com.smamove.android.ui.theme.LocalSmaAccessibility
@@ -318,5 +326,37 @@ fun smaTabExitTransition(
                 easing = SmaMotion.EXIT_EASING
             )
         )
+    }
+}
+
+/**
+ * Subtle dialog entrance modifier: gentle fade-in + 96%->100% scale over [SmaMotion.STANDARD],
+ * snapping immediately when reduced motion is active.
+ */
+fun Modifier.smaDialogEntrance(): Modifier = composed {
+    val isReducedMotion = rememberSmaReducedMotion()
+    var visible by remember { mutableStateOf(isReducedMotion) }
+    LaunchedEffect(Unit) { visible = true }
+
+    val spec: AnimationSpec<Float> = if (isReducedMotion) {
+        snap()
+    } else {
+        tween(durationMillis = SmaMotion.STANDARD, easing = SmaMotion.ENTRANCE_EASING)
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = spec,
+        label = "smaDialogAlpha"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.96f,
+        animationSpec = spec,
+        label = "smaDialogScale"
+    )
+
+    this.graphicsLayer {
+        this.alpha = alpha
+        this.scaleX = scale
+        this.scaleY = scale
     }
 }

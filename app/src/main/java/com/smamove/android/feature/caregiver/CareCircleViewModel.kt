@@ -31,11 +31,26 @@ data class CareCircleUiState(
     val selectedPatient: CaregiverPatientItemData? = null,
     val selectedPatientSummary: CaregiverPatientSummaryData? = null,
     val selectedPatientTasks: List<CareTaskData> = emptyList(),
+    val selectedPatientUpcomingTasks: List<CareTaskData> = emptyList(),
+    val selectedPatientAssistanceRequests: List<CareTaskData> = emptyList(),
+    val selectedPatientRecentActivity: List<CareTaskActivityItemData> = emptyList(),
+    val selectedPatientTaskSummary: CarePlanSummaryData? = null,
     val selectedPatientJournal: JournalEntryData? = null,
+    val selectedPatientMoveTrackSessions: List<MoveTrackSessionData> = emptyList(),
+    val selectedPatientMoveTrackNotice: String? = null,
+    val selectedPatientAppointments: List<AppointmentData> = emptyList(),
+    val isLoadingAppointments: Boolean = false,
+    val appointmentsError: String? = null,
     val selectedPendingRequest: CaregiverRelationshipData? = null,
     val directoryProfessionals: List<DirectoryProfessionalItem> = emptyList(),
     val isSearchingProfessionals: Boolean = false,
-    val incomingInvitations: List<InvitationPreviewData> = emptyList()
+    val incomingInvitations: List<InvitationPreviewData> = emptyList(),
+    val isLoadingInvitations: Boolean = false,
+    val invitationsError: String? = null,
+    val isLoadingPatientDetails: Boolean = false,
+    val patientDetailsError: String? = null,
+    val clinicalSharingGranted: Boolean = false,
+    val isUpdatingConsent: Boolean = false
 )
 
 /**
@@ -69,6 +84,32 @@ class CareCircleViewModel(
         _uiState.update { it.copy(selectedPendingRequest = request) }
     }
 
+    fun setClinicalSharingConsent(granted: Boolean) {
+        _uiState.update { it.copy(isUpdatingConsent = true, error = null, successMessage = null) }
+        viewModelScope.launch {
+            when (val res = withContext(ioDispatcher) { repository.updateConsent("clinical_sharing", granted) }) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingConsent = false,
+                            clinicalSharingGranted = res.data.clinicalSharing?.isGranted ?: granted,
+                            successMessage = if (granted) {
+                                "Clinical information sharing consent granted."
+                            } else {
+                                "Clinical information sharing consent revoked."
+                            }
+                        )
+                    }
+                    loadCareCircle(forceRefresh = true)
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isUpdatingConsent = false, error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
     // ==========================================
     // PATIENT WORKFLOWS
     // ==========================================
@@ -88,10 +129,17 @@ class CareCircleViewModel(
 
             when (result) {
                 is NetworkResult.Success -> {
+                    val consentRes = withContext(ioDispatcher) { repository.getConsents() }
+                    val clinicalGranted = if (consentRes is NetworkResult.Success) {
+                        consentRes.data.clinicalSharing?.isGranted == true
+                    } else {
+                        _uiState.value.clinicalSharingGranted
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             careCircle = result.data,
+                            clinicalSharingGranted = clinicalGranted,
                             error = null,
                             refreshWarning = null
                         )
@@ -510,6 +558,7 @@ class CareCircleViewModel(
                         )
                     }
                     onSuccess?.invoke()
+                    loadIncomingInvitations()
                     loadCaregiverPatients(forceRefresh = true)
                 }
                 is NetworkResult.Error -> {
@@ -552,6 +601,8 @@ class CareCircleViewModel(
                         )
                     }
                     onSuccess?.invoke()
+                    loadIncomingInvitations()
+                    loadCaregiverPatients(forceRefresh = true)
                 }
                 is NetworkResult.Error -> {
                     _uiState.update {
@@ -582,14 +633,26 @@ class CareCircleViewModel(
             when (result) {
                 is NetworkResult.Success -> {
                     val patients = result.data.patients
-                    // Prioritize active approved patient; fallback to pending/revoked for transparent lifecycle UI
-                    val selected = patients.firstOrNull { it.accessStatus == "approved" } ?: patients.firstOrNull()
+                    val currentSelectedId = _uiState.value.selectedPatient?.patientUserId
+                    // Preserve currently selected patient if still present; otherwise prioritize approved patient
+                    val selected = patients.firstOrNull { it.patientUserId == currentSelectedId }
+                        ?: patients.firstOrNull { it.accessStatus == "approved" }
+                        ?: patients.firstOrNull()
 
+                    val shouldClearDetails = selected == null || selected.accessStatus != "approved"
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             caregiverPatients = patients,
                             selectedPatient = selected,
+                            selectedPatientSummary = if (shouldClearDetails) null else it.selectedPatientSummary,
+                            selectedPatientTasks = if (shouldClearDetails) emptyList() else it.selectedPatientTasks,
+                            selectedPatientUpcomingTasks = if (shouldClearDetails) emptyList() else it.selectedPatientUpcomingTasks,
+                            selectedPatientAssistanceRequests = if (shouldClearDetails) emptyList() else it.selectedPatientAssistanceRequests,
+                            selectedPatientRecentActivity = if (shouldClearDetails) emptyList() else it.selectedPatientRecentActivity,
+                            selectedPatientTaskSummary = if (shouldClearDetails) null else it.selectedPatientTaskSummary,
+                            selectedPatientJournal = if (shouldClearDetails) null else it.selectedPatientJournal,
+                            patientDetailsError = null,
                             error = null
                         )
                     }
@@ -612,8 +675,27 @@ class CareCircleViewModel(
     }
 
     fun selectPatient(patient: CaregiverPatientItemData) {
-        _uiState.update { it.copy(selectedPatient = patient) }
-        loadPatientDetails(patient.patientUserId)
+        _uiState.update {
+            it.copy(
+                selectedPatient = patient,
+                selectedPatientSummary = null,
+                selectedPatientTasks = emptyList(),
+                selectedPatientUpcomingTasks = emptyList(),
+                selectedPatientAssistanceRequests = emptyList(),
+                selectedPatientRecentActivity = emptyList(),
+                selectedPatientTaskSummary = null,
+                selectedPatientJournal = null,
+                selectedPatientMoveTrackSessions = emptyList(),
+                selectedPatientMoveTrackNotice = null,
+                selectedPatientAppointments = emptyList(),
+                isLoadingAppointments = false,
+                appointmentsError = null,
+                patientDetailsError = null
+            )
+        }
+        if (patient.accessStatus == "approved") {
+            loadPatientDetails(patient.patientUserId)
+        }
     }
 
     /**
@@ -621,32 +703,132 @@ class CareCircleViewModel(
      */
     fun loadPatientDetails(patientId: Int) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingPatientDetails = true, patientDetailsError = null) }
+
             // Load summary
             when (val summaryResult = withContext(ioDispatcher) { repository.getPatientSummary(patientId) }) {
                 is NetworkResult.Success -> {
-                    _uiState.update { it.copy(selectedPatientSummary = summaryResult.data) }
+                    if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                        _uiState.update { it.copy(selectedPatientSummary = summaryResult.data) }
+                    }
                 }
                 is NetworkResult.Error -> Unit
                 is NetworkResult.Loading -> Unit
             }
 
-            // Load tasks if permitted
-            when (val tasksResult = withContext(ioDispatcher) { repository.getPatientCareTasks(patientId) }) {
+            // Load full care plan (today, upcoming, assistance requests, recent activity) if permitted
+            when (val fullPlan = withContext(ioDispatcher) { repository.getPatientCarePlanFull(patientId) }) {
                 is NetworkResult.Success -> {
-                    _uiState.update { it.copy(selectedPatientTasks = tasksResult.data) }
+                    if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                        _uiState.update {
+                            it.copy(
+                                selectedPatientTasks = fullPlan.data.tasks,
+                                selectedPatientUpcomingTasks = fullPlan.data.upcomingTasks,
+                                selectedPatientAssistanceRequests = fullPlan.data.assistanceRequests,
+                                selectedPatientRecentActivity = fullPlan.data.recentActivity,
+                                selectedPatientTaskSummary = fullPlan.data.summary,
+                                patientDetailsError = null
+                            )
+                        }
+                    }
                 }
-                is NetworkResult.Error -> Unit
+                is NetworkResult.Error -> {
+                    if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                        _uiState.update { it.copy(patientDetailsError = fullPlan.message) }
+                    }
+                }
                 is NetworkResult.Loading -> Unit
             }
 
             // Load latest wellbeing journal
             when (val journalResult = withContext(ioDispatcher) { repository.getPatientLatestJournal(patientId) }) {
                 is NetworkResult.Success -> {
-                    _uiState.update { it.copy(selectedPatientJournal = journalResult.data) }
+                    if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                        _uiState.update { it.copy(selectedPatientJournal = journalResult.data) }
+                    }
                 }
                 is NetworkResult.Error -> Unit
                 is NetworkResult.Loading -> Unit
             }
+
+            // Load MoveTrack summaries if patient allows summaries
+            if (_uiState.value.selectedPatient?.canReceiveSummaries == true) {
+                when (val mtResult = withContext(ioDispatcher) { repository.getPatientMoveTrackSessions(patientId, limit = 5) }) {
+                    is NetworkResult.Success -> {
+                        if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                            _uiState.update {
+                                it.copy(
+                                    selectedPatientMoveTrackSessions = mtResult.data.sessions,
+                                    selectedPatientMoveTrackNotice = null
+                                )
+                            }
+                        }
+                    }
+                    is NetworkResult.Error -> {
+                        if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                            val notice = if (mtResult.statusCode == 403) {
+                                "Patient has not enabled MoveTrack caregiver sharing in Privacy Settings."
+                            } else {
+                                mtResult.message
+                            }
+                            _uiState.update {
+                                it.copy(
+                                    selectedPatientMoveTrackSessions = emptyList(),
+                                    selectedPatientMoveTrackNotice = notice
+                                )
+                            }
+                        }
+                    }
+                    is NetworkResult.Loading -> Unit
+                }
+            }
+
+            // Load Appointments if patient granted can_assist_appointments
+            if (_uiState.value.selectedPatient?.canAssistAppointments == true) {
+                fetchPatientAppointments(patientId)
+            }
+
+            if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                _uiState.update { it.copy(isLoadingPatientDetails = false) }
+            }
+        }
+    }
+
+    fun retryLoadPatientAppointments() {
+        val patient = _uiState.value.selectedPatient ?: return
+        if (patient.accessStatus == "approved" && patient.canAssistAppointments) {
+            viewModelScope.launch {
+                fetchPatientAppointments(patient.patientUserId)
+            }
+        }
+    }
+
+    private suspend fun fetchPatientAppointments(patientId: Int) {
+        _uiState.update { it.copy(isLoadingAppointments = true, appointmentsError = null) }
+        when (val apptResult = withContext(ioDispatcher) { repository.getPatientAppointments(patientId) }) {
+            is NetworkResult.Success -> {
+                if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                    _uiState.update {
+                        it.copy(
+                            selectedPatientAppointments = apptResult.data.appointments,
+                            isLoadingAppointments = false,
+                            appointmentsError = null
+                        )
+                    }
+                }
+            }
+            is NetworkResult.Error -> {
+                if (_uiState.value.selectedPatient?.patientUserId == patientId) {
+                    _uiState.update {
+                        it.copy(
+                            selectedPatientAppointments = emptyList(),
+                            isLoadingAppointments = false,
+                            appointmentsError = apptResult.message
+                        )
+                    }
+                }
+            }
+            is NetworkResult.Loading -> Unit
         }
     }
 
@@ -714,12 +896,57 @@ class CareCircleViewModel(
     }
 
     fun loadIncomingInvitations() {
+        _uiState.update { it.copy(isLoadingInvitations = true, invitationsError = null) }
         viewModelScope.launch {
             when (val result = withContext(ioDispatcher) { repository.getIncomingInvitations() }) {
                 is NetworkResult.Success -> {
-                    _uiState.update { it.copy(incomingInvitations = result.data) }
+                    _uiState.update {
+                        it.copy(
+                            isLoadingInvitations = false,
+                            incomingInvitations = result.data,
+                            invitationsError = null
+                        )
+                    }
                 }
-                else -> Unit
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingInvitations = false,
+                            invitationsError = result.message
+                        )
+                    }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun loadInvitationCentre() {
+        loadIncomingInvitations()
+        loadCaregiverPatients(forceRefresh = true)
+    }
+
+    fun cancelCaregiverRelationship(
+        relationshipId: Int,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
+        viewModelScope.launch {
+            when (val result = withContext(ioDispatcher) { repository.revokeAccess(relationshipId) }) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            successMessage = result.message.ifBlank { "Caregiver connection updated." }
+                        )
+                    }
+                    loadCaregiverPatients(forceRefresh = true)
+                    onSuccess?.invoke()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isLoading = false, error = result.message) }
+                }
+                is NetworkResult.Loading -> Unit
             }
         }
     }
@@ -738,10 +965,9 @@ class CareCircleViewModel(
                 }
             ) {
                 is NetworkResult.Success -> {
-                    loadPatientDetails(patientId) {
-                        _uiState.update { it.copy(isLoading = false, error = null) }
-                        onSuccess?.invoke()
-                    }
+                    loadPatientDetails(patientId)
+                    _uiState.update { it.copy(isLoading = false, error = null) }
+                    onSuccess?.invoke()
                 }
                 is NetworkResult.Error -> {
                     _uiState.update {
@@ -750,6 +976,137 @@ class CareCircleViewModel(
                             error = result.message
                         )
                     }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun scheduleCareTask(
+        request: ScheduleCareTaskRequest,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
+            when (val res = withContext(ioDispatcher) { repository.scheduleCareTask(request) }) {
+                is NetworkResult.Success -> {
+                    _uiState.update { it.copy(isLoading = false, successMessage = res.message ?: "Care task scheduled.") }
+                    request.patientId?.let { loadPatientDetails(it) }
+                    onSuccess?.invoke()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isLoading = false, error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun updateCareTask(
+        request: UpdateCareTaskRequest,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
+            when (val res = withContext(ioDispatcher) { repository.updateCareTask(request) }) {
+                is NetworkResult.Success -> {
+                    _uiState.update { it.copy(isLoading = false, successMessage = res.message ?: "Care task updated.") }
+                    request.patientId?.let { loadPatientDetails(it) }
+                    onSuccess?.invoke()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isLoading = false, error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun cancelCareTask(
+        patientId: Int,
+        taskId: Int,
+        reason: String? = null,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (
+                val res = withContext(ioDispatcher) {
+                    repository.cancelCareTask(CancelCareTaskRequest(taskId = taskId, patientId = patientId, reason = reason))
+                }
+            ) {
+                is NetworkResult.Success -> {
+                    _uiState.update { it.copy(isLoading = false, successMessage = "Scheduled task cancelled.") }
+                    loadPatientDetails(patientId)
+                    onSuccess?.invoke()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isLoading = false, error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun markAssistanceProvided(
+        patientId: Int,
+        taskId: Int,
+        occurrenceDate: String? = null,
+        note: String? = null,
+        onSuccess: (() -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (
+                val res = withContext(ioDispatcher) {
+                    repository.markAssistanceProvided(patientId, taskId, occurrenceDate, note)
+                }
+            ) {
+                is NetworkResult.Success -> {
+                    _uiState.update { it.copy(isLoading = false, successMessage = "Assistance recorded.") }
+                    loadPatientDetails(patientId)
+                    onSuccess?.invoke()
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isLoading = false, error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun updateCaregiverPermissions(
+        relationshipId: Int,
+        canViewCarePlan: Boolean? = null,
+        canReceiveSummaries: Boolean? = null,
+        canEditAssistance: Boolean? = null,
+        canViewHealthObservations: Boolean? = null,
+        canAssistAppointments: Boolean? = null,
+        canScheduleCareTasks: Boolean? = null,
+        onComplete: ((Boolean, String) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            when (
+                val res = withContext(ioDispatcher) {
+                    repository.updateCaregiverPermissions(
+                        UpdateCaregiverPermissionsRequest(
+                            relationshipId = relationshipId,
+                            canViewCarePlan = canViewCarePlan,
+                            canReceiveSummaries = canReceiveSummaries,
+                            canEditAssistance = canEditAssistance,
+                            canViewHealthObservations = canViewHealthObservations,
+                            canAssistAppointments = canAssistAppointments,
+                            canScheduleCareTasks = canScheduleCareTasks
+                        )
+                    )
+                }
+            ) {
+                is NetworkResult.Success -> {
+                    loadCareCircle()
+                    onComplete?.invoke(true, "Permissions updated.")
+                }
+                is NetworkResult.Error -> {
+                    onComplete?.invoke(false, res.message)
                 }
                 is NetworkResult.Loading -> Unit
             }

@@ -1,13 +1,24 @@
 package com.smamove.android.feature.movetrack
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import com.smamove.android.ui.animations.SmaMotion
+import com.smamove.android.ui.animations.rememberSmaReducedMotion
 import com.smamove.android.ui.theme.DeepOliveSecondary
 import com.smamove.android.ui.theme.LocalSmaAccessibility
 import com.smamove.android.ui.theme.SagePrimary
@@ -62,8 +73,8 @@ val POSE_CONNECTIONS = listOf(
  * Guarantees:
  * 1. Normalized [0.0, 1.0] coordinates are scaled accurately to canvas dimensions.
  * 2. Visual rendering respects LocalSmaAccessibility (highContrast, reducedMotion).
- * 3. Shows strictly neutral geometric joints and connectivity vectors (non-diagnostic).
- * 4. Stale or empty landmark results clear cleanly from the screen.
+ * 3. Shows strictly neutral geometric joints and connectivity vectors with a subtle teal glow.
+ * 4. Stale or empty landmark results clear immediately without leaving ghosted joints.
  */
 @Composable
 fun PoseLandmarkOverlay(
@@ -71,20 +82,61 @@ fun PoseLandmarkOverlay(
     imageWidth: Int = 0,
     imageHeight: Int = 0,
     modifier: Modifier = Modifier,
-    minVisibility: Float = 0.4f
+    minVisibility: Float = 0.45f,
+    isActiveTracking: Boolean = true
 ) {
     val accessibility = LocalSmaAccessibility.current
     val isHighContrast = accessibility.highContrast
+    val isReducedMotion = rememberSmaReducedMotion()
 
-    val lineColor = if (isHighContrast) Color(0xFF004D40) else SagePrimary
-    val jointColor = if (isHighContrast) Color(0xFFFFD54F) else DeepOliveSecondary
-    val jointBorderColor = if (isHighContrast) Color.Black else Color.White
+    val hasValidLandmarks = landmarks.isNotEmpty()
+    val appearanceAlpha by animateFloatAsState(
+        targetValue = if (hasValidLandmarks) 1f else 0f,
+        animationSpec = if (isReducedMotion) snap() else tween(durationMillis = SmaMotion.FAST),
+        label = "poseAppearanceAlpha"
+    )
 
-    val strokeWidth = if (isHighContrast) 6.dp else 3.5.dp
-    val jointRadius = if (isHighContrast) 8.dp else 5.dp
-    val jointBorderWidth = if (isHighContrast) 2.5.dp else 1.5.dp
+    if (!hasValidLandmarks || appearanceAlpha <= 0.01f) return
 
-    if (landmarks.isEmpty()) return
+    val pulseScale: Float
+    val glowAlpha: Float
+    if (!isReducedMotion && isActiveTracking) {
+        val infiniteTransition = rememberInfiniteTransition(label = "poseBreathingTransition")
+        val animatedScale by infiniteTransition.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "poseJointPulse"
+        )
+        val animatedGlow by infiniteTransition.animateFloat(
+            initialValue = 0.16f,
+            targetValue = 0.30f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "poseGlowAlpha"
+        )
+        pulseScale = animatedScale
+        glowAlpha = animatedGlow
+    } else {
+        pulseScale = 1f
+        glowAlpha = 0.22f
+    }
+
+    val coreLineColor = (if (isHighContrast) Color(0xFF172B4D) else Color(0xFF6B9BCB)).copy(alpha = 0.92f * appearanceAlpha)
+    val glowLineColor = (if (isHighContrast) Color(0xFF315B91) else Color(0xFF8BB7EA)).copy(alpha = glowAlpha * appearanceAlpha)
+    val jointColor = (if (isHighContrast) Color(0xFFFFD54F) else Color(0xFF2E8B83)).copy(alpha = appearanceAlpha)
+    val jointHaloColor = (if (isHighContrast) Color(0xFFFFD54F) else Color(0xFF8BB7EA)).copy(alpha = glowAlpha * appearanceAlpha)
+    val jointBorderColor = (if (isHighContrast) Color.Black else Color.White).copy(alpha = 0.95f * appearanceAlpha)
+
+    val strokeWidth = if (isHighContrast) 5.5.dp else 3.5.dp
+    val glowStrokeWidth = if (isHighContrast) 11.dp else 8.5.dp
+    val jointRadius = if (isHighContrast) 7.5.dp else 4.8.dp
+    val jointBorderWidth = if (isHighContrast) 2.2.dp else 1.5.dp
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val canvasWidth = size.width
@@ -106,34 +158,49 @@ fun PoseLandmarkOverlay(
             }
         }
 
-        // 1. Draw connecting skeletal bones
+        // 1. Draw subtle teal glow underneath skeletal connections
+        val glowPx = glowStrokeWidth.toPx()
+        val linePx = strokeWidth.toPx()
         for ((startIndex, endIndex) in POSE_CONNECTIONS) {
             val startPoint = pointsMap[startIndex]
             val endPoint = pointsMap[endIndex]
 
             if (startPoint != null && endPoint != null) {
                 drawLine(
-                    color = lineColor,
+                    color = glowLineColor,
                     start = startPoint,
                     end = endPoint,
-                    strokeWidth = strokeWidth.toPx(),
+                    strokeWidth = glowPx,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = coreLineColor,
+                    start = startPoint,
+                    end = endPoint,
+                    strokeWidth = linePx,
                     cap = StrokeCap.Round
                 )
             }
         }
 
-        // 2. Draw joint landmarks
+        // 2. Draw joint landmarks with soft outer halo & subtle breathing pulse
+        val haloRadiusPx = (jointRadius * 1.95f).toPx() * pulseScale
+        val borderRadiusPx = (jointRadius + jointBorderWidth).toPx()
+        val coreRadiusPx = jointRadius.toPx()
         for ((_, point) in pointsMap) {
-            // Outer white / black border ring
             drawCircle(
-                color = jointBorderColor,
-                radius = (jointRadius + jointBorderWidth).toPx(),
+                color = jointHaloColor,
+                radius = haloRadiusPx,
                 center = point
             )
-            // Core colored dot
+            drawCircle(
+                color = jointBorderColor,
+                radius = borderRadiusPx,
+                center = point
+            )
             drawCircle(
                 color = jointColor,
-                radius = jointRadius.toPx(),
+                radius = coreRadiusPx,
                 center = point
             )
         }

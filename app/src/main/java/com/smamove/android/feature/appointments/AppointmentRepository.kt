@@ -9,6 +9,8 @@ import com.smamove.android.core.network.dto.AppointmentData
 import com.smamove.android.core.network.dto.AppointmentListData
 import com.smamove.android.core.network.dto.CreateAppointmentRequest
 import com.smamove.android.core.network.dto.UpdateAppointmentStatusRequest
+import com.smamove.android.core.security.TokenStorage
+import com.smamove.android.navigation.SessionExpiryHandler
 import retrofit2.HttpException
 
 /**
@@ -23,7 +25,8 @@ import retrofit2.HttpException
  * Authentication and authorization are enforced by the backend.
  */
 class AppointmentRepository(
-    private val apiService: ApiService
+    private val apiService: ApiService,
+    private val tokenStorage: TokenStorage? = null
 ) {
 
     suspend fun getAppointments(): NetworkResult<AppointmentListData> {
@@ -96,7 +99,7 @@ class AppointmentRepository(
     private suspend fun <T : Any> safeApiCall(
         apiCall: suspend () -> ApiResponse<T>
     ): NetworkResult<T> {
-
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
         return try {
             val response = apiCall()
 
@@ -114,6 +117,11 @@ class AppointmentRepository(
             }
 
         } catch (exception: HttpException) {
+            if (exception.code() == 401 && requestEpoch == SessionExpiryHandler.currentEpoch()) {
+                tokenStorage?.clearTokens()
+                tokenStorage?.clearSession()
+                SessionExpiryHandler.notifySessionExpired(requestEpoch)
+            }
 
             val error = exception.response()?.let {
                 ApiErrorParser.parseError(it)

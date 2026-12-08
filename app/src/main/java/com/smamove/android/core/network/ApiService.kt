@@ -54,6 +54,16 @@ interface ApiService {
     @POST("auth/logout.php")
     suspend fun logout(): ApiResponse<Unit>
 
+    @POST("auth/forgot_password.php")
+    suspend fun forgotPassword(
+        @Body request: ForgotPasswordRequest
+    ): ApiResponse<ForgotPasswordData>
+
+    @POST("auth/reset_password.php")
+    suspend fun resetPassword(
+        @Body request: ResetPasswordRequest
+    ): ApiResponse<Unit>
+
 
     // --------------------------------------------------
     // PATIENT DASHBOARD
@@ -87,13 +97,56 @@ interface ApiService {
         @Body request: ToggleTaskRequest
     ): ApiResponse<ToggleTaskData>
 
+    @POST("careplan/create_task.php")
+    suspend fun scheduleCareTask(
+        @Body request: ScheduleCareTaskRequest
+    ): ApiResponse<CareTaskMutationResponseData>
+
+    @POST("careplan/update_task.php")
+    suspend fun updateCareTask(
+        @Body request: UpdateCareTaskRequest
+    ): ApiResponse<CareTaskMutationResponseData>
+
+    @POST("careplan/cancel_task.php")
+    suspend fun cancelCareTask(
+        @Body request: CancelCareTaskRequest
+    ): ApiResponse<Unit>
+
+    @POST("careplan/update_status.php")
+    suspend fun updateCareTaskStatus(
+        @Body request: UpdateTaskStatusRequest
+    ): ApiResponse<CareTaskMutationResponseData>
+
+    @GET("careplan/recommendations.php")
+    suspend fun getCareRecommendations(
+        @Query("patient_id") patientId: Int? = null
+    ): ApiResponse<CareRecommendationsListData>
+
+    @POST("careplan/recommend_task.php")
+    suspend fun recommendCareTask(
+        @Body request: RecommendCareTaskRequest
+    ): ApiResponse<CareRecommendationMutationData>
+
+    @POST("careplan/respond_recommendation.php")
+    suspend fun respondToRecommendation(
+        @Body request: RespondRecommendationRequest
+    ): ApiResponse<CareRecommendationMutationData>
+
+    @GET("careplan/history.php")
+    suspend fun getCareTaskHistory(
+        @Query("patient_id") patientId: Int? = null,
+        @Query("task_id") taskId: Int? = null
+    ): ApiResponse<CareTaskHistoryResponseData>
+
 
     // --------------------------------------------------
     // APPOINTMENTS
     // --------------------------------------------------
 
     @GET("appointments/list.php")
-    suspend fun getAppointments(): ApiResponse<AppointmentListData>
+    suspend fun getAppointments(
+        @Query("patient_id") patientId: Int? = null
+    ): ApiResponse<AppointmentListData>
 
     @GET("appointments/details.php")
     suspend fun getAppointmentDetails(
@@ -293,6 +346,11 @@ interface ApiService {
         @Body request: RevokeCaregiverAccessRequest
     ): ApiResponse<Unit>
 
+    @POST("caregiver/update_permissions.php")
+    suspend fun updateCaregiverPermissions(
+        @Body request: UpdateCaregiverPermissionsRequest
+    ): ApiResponse<Unit>
+
     @GET("caregiver/patients.php")
     suspend fun getCaregiverPatients(
         @Query("all") all: String? = null
@@ -346,6 +404,11 @@ interface ApiService {
 
     @GET("professional/patients.php")
     suspend fun getProfessionalPatients(): ApiResponse<ProfessionalPatientsListData>
+
+    @GET("professional/patient_clinical_data.php")
+    suspend fun getAuthorizedPatientClinicalData(
+        @Query("patient_id") patientId: Int
+    ): ApiResponse<PatientClinicalDataResponse>
 
     @GET("professional/search.php")
     suspend fun searchProfessionals(

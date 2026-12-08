@@ -22,6 +22,8 @@ import com.smamove.android.core.security.EncryptedTokenStorage
 import com.smamove.android.feature.careplan.CarePlanViewModel
 import com.smamove.android.feature.patient.PatientDashboardUiState
 import com.smamove.android.feature.patient.PatientDashboardViewModel
+import com.smamove.android.feature.records.MedicalRecordsUiState
+import com.smamove.android.feature.records.MedicalRecordsViewModel
 import com.smamove.android.ui.components.*
 import com.smamove.android.ui.theme.*
 import java.text.SimpleDateFormat
@@ -34,6 +36,8 @@ fun DoctorVisitSummaryScreen(
     healthViewModel: HealthViewModel,
     carePlanViewModel: CarePlanViewModel,
     dashboardViewModel: PatientDashboardViewModel? = null,
+    wellbeingHubViewModel: WellbeingHubViewModel? = null,
+    medicalRecordsViewModel: MedicalRecordsViewModel? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -45,11 +49,21 @@ fun DoctorVisitSummaryScreen(
     val allObservations by healthViewModel.observations.collectAsState()
     val careTasks = carePlanViewModel.tasks
     val dashboardUiState = dashboardViewModel?.uiState?.collectAsState()?.value
+    val savedPrep = wellbeingHubViewModel?.visitPrep?.collectAsState()?.value ?: VisitPrepData()
+    val recordsUiState = medicalRecordsViewModel?.uiState?.collectAsState()?.value
+    val availableDocuments = (recordsUiState as? MedicalRecordsUiState.Success)?.allDocuments ?: emptyList()
+
+    var questionsToAsk by remember(savedPrep.questionsToAsk) { mutableStateOf(savedPrep.questionsToAsk) }
+    var changesNoticed by remember(savedPrep.changesNoticed) { mutableStateOf(savedPrep.changesNoticed) }
+    var personalNotes by remember(savedPrep.personalNotes) { mutableStateOf(savedPrep.personalNotes) }
+    var selectedDocIds by remember(savedPrep.selectedDocumentIds) { mutableStateOf(savedPrep.selectedDocumentIds.toSet()) }
 
     var includeObservations by remember { mutableStateOf(true) }
     var includeOnlyOptedIn by remember { mutableStateOf(false) }
     var includeCarePlan by remember { mutableStateOf(true) }
     var includeMoveTrack by remember { mutableStateOf(true) }
+    var includeQuestionsAndNotes by remember { mutableStateOf(true) }
+    var includeSelectedDocuments by remember { mutableStateOf(true) }
 
     var exportedPdfUri by remember { mutableStateOf<Uri?>(null) }
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -77,7 +91,13 @@ fun DoctorVisitSummaryScreen(
                 moveTrackSessionsCompleted = moveTrackSessions,
                 includeObservations = includeObservations,
                 includeCarePlan = includeCarePlan,
-                includeMoveTrack = includeMoveTrack
+                includeMoveTrack = includeMoveTrack,
+                questionsToAsk = questionsToAsk.trim(),
+                changesNoticed = changesNoticed.trim(),
+                personalNotes = personalNotes.trim(),
+                selectedDocuments = availableDocuments.filter { it.id in selectedDocIds },
+                includeQuestionsAndNotes = includeQuestionsAndNotes,
+                includeSelectedDocuments = includeSelectedDocuments
             )
             result.onSuccess {
                 exportedPdfUri = uri
@@ -177,6 +197,107 @@ fun DoctorVisitSummaryScreen(
                         checked = includeMoveTrack,
                         onCheckedChange = { includeMoveTrack = it }
                     )
+                    SectionToggleRow(
+                        title = "Questions & Visit Preparation Notes",
+                        checked = includeQuestionsAndNotes,
+                        onCheckedChange = { includeQuestionsAndNotes = it }
+                    )
+                    if (availableDocuments.isNotEmpty()) {
+                        SectionToggleRow(
+                            title = "Selected Medical Documents (${selectedDocIds.size})",
+                            checked = includeSelectedDocuments,
+                            onCheckedChange = { includeSelectedDocuments = it }
+                        )
+                    }
+                }
+            }
+
+            // User-Entered Visit Preparation Notes
+            SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Prepare for Your Visit (User-Entered)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface
+                    )
+                    OutlinedTextField(
+                        value = questionsToAsk,
+                        onValueChange = { questionsToAsk = it },
+                        label = { Text("Questions I want to ask") },
+                        placeholder = { Text("e.g. Ask about stretching routine or breathing support...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    OutlinedTextField(
+                        value = changesNoticed,
+                        onValueChange = { changesNoticed = it },
+                        label = { Text("Changes I have noticed") },
+                        placeholder = { Text("e.g. More fatigue in the afternoon...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    OutlinedTextField(
+                        value = personalNotes,
+                        onValueChange = { personalNotes = it },
+                        label = { Text("Personal notes") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    if (availableDocuments.isNotEmpty()) {
+                        Text(
+                            text = "Select Medical Documents to Reference",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface
+                        )
+                        availableDocuments.take(8).forEach { doc ->
+                            val isSelected = doc.id in selectedDocIds
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked ->
+                                        selectedDocIds = if (checked) {
+                                            selectedDocIds + doc.id
+                                        } else {
+                                            selectedDocIds - doc.id
+                                        }
+                                    }
+                                )
+                                Text(
+                                    text = "${doc.title} (${doc.resolvedCategory.displayName})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                    if (wellbeingHubViewModel != null) {
+                        SmaOutlinedButton(
+                            text = "Save Visit Prep Notes Locally",
+                            leadingIcon = Icons.Default.Save,
+                            onClick = {
+                                wellbeingHubViewModel.saveVisitPrep(
+                                    VisitPrepData(
+                                        questionsToAsk = questionsToAsk.trim(),
+                                        changesNoticed = changesNoticed.trim(),
+                                        personalNotes = personalNotes.trim(),
+                                        selectedDocumentIds = selectedDocIds.toList()
+                                    )
+                                )
+                            }
+                        )
+                    }
                 }
             }
 

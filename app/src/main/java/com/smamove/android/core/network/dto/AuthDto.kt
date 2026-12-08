@@ -26,6 +26,23 @@ data class VerifyEmailRequest(
 )
 
 @Serializable
+data class ForgotPasswordRequest(
+    @SerialName("email") val email: String
+)
+
+@Serializable
+data class ForgotPasswordData(
+    @SerialName("message") val message: String = "",
+    @SerialName("dev_reset_token") val devResetToken: String? = null
+)
+
+@Serializable
+data class ResetPasswordRequest(
+    @SerialName("token") val token: String,
+    @SerialName("new_password") val newPassword: String
+)
+
+@Serializable
 data class AuthTokensData(
     @SerialName("access_token") val accessToken: String,
     @SerialName("refresh_token") val refreshToken: String,

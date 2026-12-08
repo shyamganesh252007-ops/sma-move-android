@@ -29,6 +29,10 @@ fun HealthTrackerScreen(
     onBack: () -> Unit,
     onOpenProgress: () -> Unit,
     onOpenVisitSummary: () -> Unit,
+    onOpenEnergyPacing: () -> Unit = {},
+    onOpenHelpMeToday: () -> Unit = {},
+    onOpenCareReminders: () -> Unit = {},
+    onOpenMedicalRecords: () -> Unit = {},
     onNavigateHome: () -> Unit = {},
     onNavigateCarePlan: () -> Unit = {},
     onNavigateProfile: () -> Unit = {}
@@ -51,6 +55,9 @@ fun HealthTrackerScreen(
     var breathingNotes by remember { mutableStateOf("") }
     var eatingAndSwallowing by remember { mutableStateOf("") }
     var eatingNotes by remember { mutableStateOf("") }
+    var emotionalWellbeing by remember { mutableStateOf("") }
+    var emotionalNotes by remember { mutableStateOf("") }
+    var whatWouldHelpToday by remember { mutableStateOf<Set<String>>(emptySet()) }
     var generalNotes by remember { mutableStateOf("") }
     var isOptedInToShare by remember { mutableStateOf(false) }
 
@@ -59,13 +66,21 @@ fun HealthTrackerScreen(
     val todayFormatted = remember {
         SimpleDateFormat("EEEE, dd MMM yyyy • hh:mm a", Locale.ENGLISH).format(Date())
     }
+    val todayIso = remember {
+        SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date())
+    }
+    val checkedInToday = remember(observations, todayIso) {
+        observations.any { it.calendarDate == todayIso }
+    }
 
-    val hasAnySelection = comfortAndPain.isNotBlank() ||
+    val hasAnySelection = emotionalWellbeing.isNotBlank() ||
+        comfortAndPain.isNotBlank() ||
         energyAndFatigue.isNotBlank() ||
         movementAndMobility.isNotBlank() ||
         sleepAndRest.isNotBlank() ||
         breathingComfort.isNotBlank() ||
         eatingAndSwallowing.isNotBlank() ||
+        whatWouldHelpToday.isNotEmpty() ||
         generalNotes.isNotBlank()
 
     val showUrgentDisclaimer = breathingComfort in setOf("Effortful", "Difficulty lying flat") ||
@@ -85,12 +100,18 @@ fun HealthTrackerScreen(
         breathingNotes = ""
         eatingAndSwallowing = ""
         eatingNotes = ""
+        emotionalWellbeing = ""
+        emotionalNotes = ""
+        whatWouldHelpToday = emptySet()
         generalNotes = ""
         isOptedInToShare = false
     }
 
     fun loadForEdit(obs: HealthObservation) {
         editingId = obs.id
+        emotionalWellbeing = obs.emotionalWellbeing
+        emotionalNotes = obs.emotionalNotes
+        whatWouldHelpToday = obs.whatWouldHelpToday.toSet()
         comfortAndPain = obs.comfortAndPain
         comfortNotes = obs.comfortNotes
         energyAndFatigue = obs.energyAndFatigue
@@ -154,73 +175,118 @@ fun HealthTrackerScreen(
                     onNavigate = onTabNavigate
                 )
 
-                // Sub-navigation cards for My Progress & Doctor Visit Summary
-                Row(
+                // A. Personalized Welcome Card
+                SmaGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    shape = CalmShapes.CardLarge
                 ) {
-                    SmaGlassCard(
-                        modifier = Modifier.weight(1f),
-                        shape = CalmShapes.CardSubtle,
-                        onClick = onOpenProgress
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Timeline,
-                                contentDescription = null,
-                                tint = colors.primary
+                            Text(
+                                text = "How are you feeling today?",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics { heading() }
                             )
-                            Column {
-                                Text(
-                                    text = "My Progress",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onSurface
-                                )
-                                Text(
-                                    text = "History & timelines",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    SmaGlassCard(
-                        modifier = Modifier.weight(1f),
-                        shape = CalmShapes.CardSubtle,
-                        onClick = onOpenVisitSummary
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Summarize,
-                                contentDescription = null,
-                                tint = colors.primary
+                            SmaStatusChip(
+                                text = if (checkedInToday) "Checked in today" else "Optional check-in",
+                                icon = if (checkedInToday) Icons.Default.CheckCircle else Icons.Default.Spa,
+                                containerColor = if (checkedInToday) CalmSuccessContainer else colors.primaryContainer,
+                                contentColor = if (checkedInToday) CalmOnSuccessContainer else colors.onPrimaryContainer
                             )
-                            Column {
-                                Text(
-                                    text = "Visit Summary",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.onSurface
-                                )
-                                Text(
-                                    text = "Export PDF",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant
-                                )
-                            }
                         }
+                        Text(
+                            text = "Track only what feels helpful today. Everything you record stays encrypted on this device.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                        Text(
+                            text = todayFormatted,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary
+                        )
                     }
                 }
+
+                // B. Quick Access Hub Grid (6 cards)
+                SmaSectionHeader(
+                    title = "Wellbeing Tools",
+                    subtitle = "Explore your daily pacing, patterns, and visit prep"
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HubQuickCard(
+                            title = "Energy & Pacing",
+                            subtitle = "Plan rest & tasks",
+                            icon = Icons.Default.BatteryChargingFull,
+                            onClick = onOpenEnergyPacing,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HubQuickCard(
+                            title = "Health Patterns",
+                            subtitle = "View timelines",
+                            icon = Icons.Default.Timeline,
+                            onClick = onOpenProgress,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HubQuickCard(
+                            title = "Help Me Today",
+                            subtitle = "Support voice",
+                            icon = Icons.Default.VolunteerActivism,
+                            onClick = onOpenHelpMeToday,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HubQuickCard(
+                            title = "Care Reminders",
+                            subtitle = "Schedules & alerts",
+                            icon = Icons.Default.NotificationsActive,
+                            onClick = onOpenCareReminders,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HubQuickCard(
+                            title = "Medical Records",
+                            subtitle = "Scans & reports",
+                            icon = Icons.Default.Description,
+                            onClick = onOpenMedicalRecords,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HubQuickCard(
+                            title = "Doctor Visit Prep",
+                            subtitle = "Questions & PDF",
+                            icon = Icons.Default.Summarize,
+                            onClick = onOpenVisitSummary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                SmaSectionHeader(
+                    title = if (editingId != null) "Edit Wellbeing Check-in" else "Daily Wellbeing Check-in",
+                    subtitle = "Select any domains that apply today"
+                )
 
                 // Header & Local-First Privacy Badge
                 SmaGlassCard(
@@ -292,6 +358,72 @@ fun HealthTrackerScreen(
                         containerColor = ClinicalWarningContainer,
                         contentColor = OnClinicalWarningContainer
                     )
+                }
+
+                // 0. Emotional wellbeing (Optional)
+                ObservationSectionCard(
+                    title = "Emotional wellbeing (Optional)",
+                    icon = Icons.Default.Mood,
+                    options = listOf("Calm", "Hopeful", "Tired", "Anxious", "Overwhelmed"),
+                    selectedOption = emotionalWellbeing,
+                    onSelect = { emotionalWellbeing = if (emotionalWellbeing == it) "" else it },
+                    notes = emotionalNotes,
+                    onNotesChange = { emotionalNotes = it },
+                    notesPlaceholder = "Optional thoughts on how you are feeling emotionally..."
+                )
+
+                // What would help you today? (Optional)
+                SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SupportAgent,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = "What would help you today? (Optional)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                        }
+                        val helpOptions = listOf(
+                            "More rest",
+                            "Comfort adjustment",
+                            "Help with daily tasks",
+                            "Quiet time",
+                            "Talk to caregiver",
+                            "Discuss with doctor"
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            helpOptions.forEach { option ->
+                                val selected = option in whatWouldHelpToday
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        whatWouldHelpToday = if (selected) {
+                                            whatWouldHelpToday - option
+                                        } else {
+                                            whatWouldHelpToday + option
+                                        }
+                                    },
+                                    label = { Text(option) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // 1. Comfort and pain
@@ -426,11 +558,14 @@ fun HealthTrackerScreen(
                         leadingIcon = Icons.Default.Check,
                         isPrimary = true,
                         isLoading = uiState is HealthUiState.Saving,
-                        enabled = hasAnySelection,
+                        enabled = hasAnySelection && uiState !is HealthUiState.Saving,
                         onClick = {
                             viewModel.saveObservation(
                                 HealthObservation(
                                     id = editingId ?: System.currentTimeMillis(),
+                                    emotionalWellbeing = emotionalWellbeing,
+                                    emotionalNotes = emotionalNotes.trim(),
+                                    whatWouldHelpToday = whatWouldHelpToday.toList(),
                                     comfortAndPain = comfortAndPain,
                                     comfortNotes = comfortNotes.trim(),
                                     energyAndFatigue = energyAndFatigue,
@@ -676,6 +811,52 @@ fun ObservationHistoryCard(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HubQuickCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    SmaGlassCard(
+        modifier = modifier.heightIn(min = 82.dp),
+        shape = CalmShapes.CardSubtle,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
         }
     }

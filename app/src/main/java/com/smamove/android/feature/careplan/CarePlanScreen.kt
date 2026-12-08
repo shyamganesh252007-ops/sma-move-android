@@ -46,10 +46,12 @@ import com.smamove.android.core.accessibility.SmaPatientTabSwipeHint
 import com.smamove.android.core.accessibility.smaPatientTabSwipeGesture
 import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaBottomNavigationBar
+import com.smamove.android.ui.components.SmaGlassCard
 import com.smamove.android.ui.components.SmaInfoCallout
 import com.smamove.android.ui.components.SmaNavDestination
 import com.smamove.android.ui.components.SmaOutlinedButton
 import com.smamove.android.ui.components.SmaPrimaryButton
+import com.smamove.android.ui.components.SmaSectionHeader
 import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
 import com.smamove.android.ui.theme.*
@@ -63,7 +65,8 @@ fun CarePlanScreen(
     onOpenTaskDetails: (Int) -> Unit = {},
     onNavigateHome: () -> Unit = {},
     onNavigateJournal: () -> Unit = {},
-    onNavigateProfile: () -> Unit = {}
+    onNavigateProfile: () -> Unit = {},
+    onPlanChanged: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -73,10 +76,22 @@ fun CarePlanScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val tasks = viewModel.tasks
+    val upcomingTasks by viewModel.upcomingTasks.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val recommendations by viewModel.recommendations.collectAsState()
+    val isLoadingRecommendations by viewModel.isLoadingRecommendations.collectAsState()
+    val recommendationsError by viewModel.recommendationsError.collectAsState()
+    val isRespondingRecommendation by viewModel.isRespondingRecommendation.collectAsState()
     val completedCount by remember {
         derivedStateOf { viewModel.completedCount }
+    }
+    var assistanceTargetTask by remember { mutableStateOf<CarePlanTask?>(null) }
+    var assistanceNote by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshUpcomingTasks()
+        viewModel.loadRecommendations()
     }
     val progress = if (tasks.isEmpty()) 0f else completedCount.toFloat() / tasks.size
     val animatedProgress by animateFloatAsState(
@@ -86,7 +101,7 @@ fun CarePlanScreen(
     )
 
     var selectedFilter by remember { mutableStateOf("All") }
-    val categories = listOf("All", "Respiratory care", "Positioning", "Hydration", "Wellbeing", "Care coordination")
+    val categories = listOf("All", "Daily Routine", "Personal Care Assistance", "Medication Reminder", "Respiratory care", "Positioning", "Hydration", "Wellbeing", "Care coordination")
 
     val filteredTasks = remember(selectedFilter, tasks) {
         if (selectedFilter == "All") tasks
@@ -357,7 +372,8 @@ fun CarePlanScreen(
                                 SmaOutlinedButton(
                                     text = "Check for Updates",
                                     leadingIcon = Icons.Default.Refresh,
-                                    onClick = { viewModel.loadTasks() },
+                                    enabled = !isLoading && !isLoadingRecommendations,
+                                    onClick = { viewModel.refreshAll() },
                                     modifier = Modifier.fillMaxWidth(0.6f)
                                 )
                             }
@@ -427,6 +443,7 @@ fun CarePlanScreen(
                                     onToggle = {
                                         val willBeCompleted = !task.isCompleted
                                         viewModel.toggleTask(task.id)
+                                        onPlanChanged()
                                         AccessibilityAnnouncer.announceTaskToggled(context, task.title, willBeCompleted)
 
                                         if (willBeCompleted) {
@@ -439,13 +456,335 @@ fun CarePlanScreen(
                                                 )
                                                 if (result == SnackbarResult.ActionPerformed) {
                                                     viewModel.toggleTask(task.id)
+                                                    onPlanChanged()
                                                     AccessibilityAnnouncer.announceTaskToggled(context, task.title, false)
                                                 }
                                             }
                                         }
                                     },
-                                    onOpenDetails = { onOpenTaskDetails(task.id) }
+                                    onOpenDetails = { onOpenTaskDetails(task.id) },
+                                    onRequestAssistance = {
+                                        assistanceNote = ""
+                                        assistanceTargetTask = task
+                                    }
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Recommendation Centre (Always Visible — Patient Approval Required)
+                val pendingCount = recommendations.count { it.recommendationStatus == "pending_patient_approval" }
+                SmaSectionHeader(
+                    title = if (pendingCount > 0) "Recommendation Centre ($pendingCount Pending)" else "Recommendation Centre",
+                    subtitle = "Care suggestions from your healthcare professionals require your approval"
+                )
+                when {
+                    isLoadingRecommendations && recommendations.isEmpty() -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardLarge,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = colors.primary,
+                                    strokeWidth = 2.5.dp
+                                )
+                                Text(
+                                    text = "Checking for clinician recommendations...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    recommendationsError != null && recommendations.isEmpty() -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardLarge,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.error.copy(alpha = 0.4f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                SmaInfoCallout(
+                                    title = "Unable to Load Recommendations",
+                                    text = recommendationsError ?: "A network connection error occurred.",
+                                    icon = Icons.Default.ErrorOutline,
+                                    containerColor = colors.errorContainer.copy(alpha = 0.5f),
+                                    contentColor = colors.onErrorContainer
+                                )
+                                SmaOutlinedButton(
+                                    text = "Retry",
+                                    leadingIcon = Icons.Default.Refresh,
+                                    onClick = { viewModel.loadRecommendations(forceRefresh = true) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
+                    recommendations.isEmpty() -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardLarge,
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(22.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "No clinician recommendations yet",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.onSurface,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Text(
+                                    text = "Care suggestions from your verified healthcare professional will appear here for your review and approval.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant
+                                )
+                                SmaOutlinedButton(
+                                    text = "Refresh",
+                                    leadingIcon = Icons.Default.Refresh,
+                                    onClick = { viewModel.loadRecommendations(forceRefresh = true) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        if (isLoadingRecommendations) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        recommendationsError?.let { recErr ->
+                            SmaInfoCallout(
+                                title = "Unable to Refresh Recommendations",
+                                text = recErr,
+                                icon = Icons.Default.ErrorOutline,
+                                containerColor = colors.errorContainer.copy(alpha = 0.5f),
+                                contentColor = colors.onErrorContainer
+                            )
+                        }
+                        recommendations.forEach { rec ->
+                        val statusLabel = when (rec.recommendationStatus) {
+                            "pending_patient_approval" -> "Pending Your Approval"
+                            "approved" -> "Approved & Active"
+                            "paused" -> "Paused"
+                            "declined" -> "Declined"
+                            "cancelled" -> "Discontinued"
+                            else -> rec.recommendationStatus
+                        }
+                        val statusColors = when (rec.recommendationStatus) {
+                            "pending_patient_approval" -> CalmWarningContainer to CalmOnWarningContainer
+                            "approved" -> colors.primaryContainer to colors.onPrimaryContainer
+                            "paused" -> colors.surfaceVariant to colors.onSurfaceVariant
+                            else -> colors.errorContainer to colors.onErrorContainer
+                        }
+                        SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = rec.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SmaStatusChip(
+                                        text = statusLabel,
+                                        containerColor = statusColors.first,
+                                        contentColor = statusColors.second
+                                    )
+                                }
+                                Text(
+                                    text = "Suggested by ${rec.recommendedByName ?: rec.verifiedBy} • ${rec.category} • ${rec.scheduleType.replace("_", " ")} (${rec.scheduledTime})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.primary
+                                )
+                                if (rec.description.isNotBlank()) {
+                                    Text(
+                                        text = rec.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
+                                rec.safetyInstructions?.takeIf { it.isNotBlank() }?.let { safety ->
+                                    SmaInfoCallout(
+                                        title = "Safety Instructions",
+                                        text = safety,
+                                        icon = Icons.Default.HealthAndSafety,
+                                        containerColor = calmColors.softMist,
+                                        contentColor = colors.onSurface
+                                    )
+                                }
+
+                                when (rec.recommendationStatus) {
+                                    "pending_patient_approval" -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            SmaOutlinedButton(
+                                                text = "Decline",
+                                                enabled = !isRespondingRecommendation,
+                                                onClick = {
+                                                    viewModel.respondToRecommendation(rec.id, "decline") { ok, msg ->
+                                                        if (ok) onPlanChanged()
+                                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                            )
+                                            SmaPrimaryButton(
+                                                text = "Approve & Add",
+                                                enabled = !isRespondingRecommendation,
+                                                onClick = {
+                                                    viewModel.respondToRecommendation(rec.id, "approve") { ok, msg ->
+                                                        if (ok) onPlanChanged()
+                                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                            )
+                                        }
+                                    }
+                                    "approved" -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            SmaOutlinedButton(
+                                                text = "Pause",
+                                                enabled = !isRespondingRecommendation,
+                                                onClick = {
+                                                    viewModel.respondToRecommendation(rec.id, "pause") { ok, msg ->
+                                                        if (ok) onPlanChanged()
+                                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                            )
+                                            SmaOutlinedButton(
+                                                text = "Discontinue",
+                                                enabled = !isRespondingRecommendation,
+                                                onClick = {
+                                                    viewModel.respondToRecommendation(rec.id, "cancel") { ok, msg ->
+                                                        if (ok) onPlanChanged()
+                                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                            )
+                                        }
+                                    }
+                                    "paused" -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            SmaPrimaryButton(
+                                                text = "Resume",
+                                                enabled = !isRespondingRecommendation,
+                                                onClick = {
+                                                    viewModel.respondToRecommendation(rec.id, "resume") { ok, msg ->
+                                                        if (ok) onPlanChanged()
+                                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                            )
+                                            SmaOutlinedButton(
+                                                text = "Discontinue",
+                                                enabled = !isRespondingRecommendation,
+                                                onClick = {
+                                                    viewModel.respondToRecommendation(rec.id, "cancel") { ok, msg ->
+                                                        if (ok) onPlanChanged()
+                                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    }
+                }
+
+                // Upcoming Tasks (Next 7 Days)
+                if (upcomingTasks.isNotEmpty()) {
+                    SmaSectionHeader(
+                        title = "Upcoming Tasks (${upcomingTasks.size})",
+                        subtitle = "Scheduled for the next 7 days"
+                    )
+                    upcomingTasks.take(8).forEach { upTask ->
+                        SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = upTask.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onSurface
+                                    )
+                                    Text(
+                                        text = "${upTask.occurrenceDate ?: upTask.scheduledDate ?: ""} • ${upTask.scheduledTime} • ${upTask.category}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
+                                if (upTask.taskSource == "caregiver") {
+                                    SmaStatusChip(
+                                        text = "Caregiver",
+                                        containerColor = colors.primaryContainer,
+                                        contentColor = colors.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
                     }
@@ -456,13 +795,55 @@ fun CarePlanScreen(
             }
         }
     }
+
+    val assistTarget = assistanceTargetTask
+    if (assistTarget != null) {
+        AlertDialog(
+            onDismissRequest = { assistanceTargetTask = null },
+            title = { Text("Request Caregiver Assistance", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(assistTarget.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = assistanceNote,
+                        onValueChange = { assistanceNote = it },
+                        label = { Text("Optional Note for Caregiver") },
+                        placeholder = { Text("e.g. Need help getting positioned comfortably...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.updateTaskStatus(
+                            taskId = assistTarget.id,
+                            status = "needs_assistance",
+                            note = assistanceNote.trim().ifBlank { null }
+                        ) {
+                            assistanceTargetTask = null
+                        }
+                    }
+                ) {
+                    Text("Send Request")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { assistanceTargetTask = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun CareTaskCard(
     task: CarePlanTask,
     onToggle: () -> Unit,
-    onOpenDetails: () -> Unit
+    onOpenDetails: () -> Unit,
+    onRequestAssistance: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val cardContainerColor by animateColorAsState(
@@ -527,13 +908,56 @@ private fun CareTaskCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (task.isCompleted) {
+                    if (task.taskSource == "caregiver") {
                         SmaStatusChip(
-                            text = "Done",
-                            icon = Icons.Default.Check,
-                            containerColor = colors.primaryContainer,
-                            contentColor = colors.onPrimaryContainer
+                            text = "Caregiver",
+                            containerColor = CalmSoftMist,
+                            contentColor = CalmDeepOcean
                         )
+                    }
+                    when (task.occurrenceStatus) {
+                        "needs_assistance" -> SmaStatusChip(
+                            text = "Needs Help",
+                            containerColor = CalmWarningContainer,
+                            contentColor = CalmOnWarningContainer
+                        )
+                        "assistance_provided" -> SmaStatusChip(
+                            text = "Assisted",
+                            icon = Icons.Default.Check,
+                            containerColor = CalmSuccessContainer,
+                            contentColor = CalmOnSuccessContainer
+                        )
+                        "postponed" -> SmaStatusChip(
+                            text = "Postponed",
+                            containerColor = colors.surfaceVariant,
+                            contentColor = colors.onSurfaceVariant
+                        )
+                        "skipped" -> SmaStatusChip(
+                            text = "Skipped",
+                            containerColor = colors.surfaceVariant,
+                            contentColor = colors.onSurfaceVariant
+                        )
+                        else -> if (task.isCompleted) {
+                            SmaStatusChip(
+                                text = "Done",
+                                icon = Icons.Default.Check,
+                                containerColor = colors.primaryContainer,
+                                contentColor = colors.onPrimaryContainer
+                            )
+                        }
+                    }
+
+                    if (!task.isCompleted && task.occurrenceStatus != "needs_assistance") {
+                        IconButton(
+                            onClick = onRequestAssistance,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SupportAgent,
+                                contentDescription = "Request assistance for ${task.title}",
+                                tint = colors.primary
+                            )
+                        }
                     }
 
                     // Checkbox button with min 48dp touch target and clear accessibility semantics
@@ -587,6 +1011,36 @@ private fun CareTaskCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant
             )
+
+            task.assistanceNote?.takeIf { it.isNotBlank() }?.let { reqNote ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = CalmWarningContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Assistance requested: $reqNote",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CalmOnWarningContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            task.assistanceProviderNote?.takeIf { it.isNotBlank() }?.let { provNote ->
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.primaryContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Caregiver note: $provNote",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier

@@ -10,13 +10,21 @@ data class MoveTrackConsentRecord(
     val updatedAtMillis: Long
 )
 
-class MoveTrackConsentStore(context: Context) {
+class MoveTrackConsentStore(
+    context: Context,
+    private val patientIdProvider: () -> Int? = { null }
+) {
 
     private val preferences = context.applicationContext
         .getSharedPreferences(
             PREFERENCES_NAME,
             Context.MODE_PRIVATE
         )
+
+    private fun key(base: String): String {
+        val pid = patientIdProvider()?.takeIf { it > 0 }
+        return if (pid != null) "p${pid}_$base" else base
+    }
 
     fun saveChoices(
         cameraOptIn: Boolean,
@@ -30,17 +38,17 @@ class MoveTrackConsentStore(context: Context) {
         )
 
         val saved = preferences.edit()
-            .putBoolean(KEY_CAMERA_OPT_IN, record.cameraOptIn)
+            .putBoolean(key(KEY_CAMERA_OPT_IN), record.cameraOptIn)
             .putBoolean(
-                KEY_CAREGIVER_SHARING,
+                key(KEY_CAREGIVER_SHARING),
                 record.caregiverSharingOptIn
             )
             .putString(
-                KEY_CONSENT_VERSION,
+                key(KEY_CONSENT_VERSION),
                 record.consentVersion
             )
             .putLong(
-                KEY_UPDATED_AT,
+                key(KEY_UPDATED_AT),
                 record.updatedAtMillis
             )
             .commit()
@@ -53,25 +61,25 @@ class MoveTrackConsentStore(context: Context) {
     }
 
     fun getChoices(): MoveTrackConsentRecord? {
-        if (!preferences.contains(KEY_UPDATED_AT)) {
+        if (!preferences.contains(key(KEY_UPDATED_AT))) {
             return null
         }
 
         return MoveTrackConsentRecord(
             cameraOptIn = preferences.getBoolean(
-                KEY_CAMERA_OPT_IN,
+                key(KEY_CAMERA_OPT_IN),
                 false
             ),
             caregiverSharingOptIn = preferences.getBoolean(
-                KEY_CAREGIVER_SHARING,
+                key(KEY_CAREGIVER_SHARING),
                 false
             ),
             consentVersion = preferences.getString(
-                KEY_CONSENT_VERSION,
+                key(KEY_CONSENT_VERSION),
                 CONSENT_VERSION
             ) ?: CONSENT_VERSION,
             updatedAtMillis = preferences.getLong(
-                KEY_UPDATED_AT,
+                key(KEY_UPDATED_AT),
                 0L
             )
         )
@@ -79,9 +87,9 @@ class MoveTrackConsentStore(context: Context) {
 
     fun withdrawCameraConsent(): Boolean {
         return preferences.edit()
-            .putBoolean(KEY_CAMERA_OPT_IN, false)
+            .putBoolean(key(KEY_CAMERA_OPT_IN), false)
             .putLong(
-                KEY_UPDATED_AT,
+                key(KEY_UPDATED_AT),
                 System.currentTimeMillis()
             )
             .commit()
@@ -89,9 +97,9 @@ class MoveTrackConsentStore(context: Context) {
 
     fun withdrawCaregiverSharing(): Boolean {
         return preferences.edit()
-            .putBoolean(KEY_CAREGIVER_SHARING, false)
+            .putBoolean(key(KEY_CAREGIVER_SHARING), false)
             .putLong(
-                KEY_UPDATED_AT,
+                key(KEY_UPDATED_AT),
                 System.currentTimeMillis()
             )
             .commit()
@@ -99,10 +107,10 @@ class MoveTrackConsentStore(context: Context) {
 
     fun withdrawAllChoices(): Boolean {
         return preferences.edit()
-            .putBoolean(KEY_CAMERA_OPT_IN, false)
-            .putBoolean(KEY_CAREGIVER_SHARING, false)
+            .putBoolean(key(KEY_CAMERA_OPT_IN), false)
+            .putBoolean(key(KEY_CAREGIVER_SHARING), false)
             .putLong(
-                KEY_UPDATED_AT,
+                key(KEY_UPDATED_AT),
                 System.currentTimeMillis()
             )
             .commit()
@@ -110,7 +118,10 @@ class MoveTrackConsentStore(context: Context) {
 
     fun clearChoices(): Boolean {
         return preferences.edit()
-            .clear()
+            .remove(key(KEY_CAMERA_OPT_IN))
+            .remove(key(KEY_CAREGIVER_SHARING))
+            .remove(key(KEY_CONSENT_VERSION))
+            .remove(key(KEY_UPDATED_AT))
             .commit()
     }
 

@@ -74,22 +74,29 @@ private val LightColorScheme = lightColorScheme(
     onPrimaryContainer = CalmDeepOcean,
     secondary = CalmPremiumTeal,
     onSecondary = Color.White,
-    secondaryContainer = CalmSoftTeal,
-    onSecondaryContainer = CalmSlateInk,
+    secondaryContainer = CalmSoftMint,
+    onSecondaryContainer = CalmDeepOcean,
     tertiary = CalmGentleBlue,
-    onTertiary = CalmSlateInk,
-    tertiaryContainer = Color(0xFFE4F0F4),
-    onTertiaryContainer = CalmSlateInk,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE5EDF7),
+    onTertiaryContainer = CalmDeepOcean,
     background = CalmBackground,
-    onBackground = CalmSlateInk,
+    onBackground = CalmPrimaryText,
     surface = CalmSurface,
-    onSurface = CalmSlateInk,
-    surfaceVariant = CalmSoftMist,
+    onSurface = CalmPrimaryText,
+    surfaceVariant = CalmSoftMint,
     onSurfaceVariant = CalmSecondaryText,
+    surfaceContainerLowest = CalmSurface,
+    surfaceContainerLow = CalmWarmSurface,
+    surfaceContainer = SurfaceContainer,
+    surfaceContainerHigh = SurfaceContainerHigh,
+    surfaceContainerHighest = SurfaceContainerHighest,
     outline = CalmBorder,
     outlineVariant = CalmBorderSubtle,
     error = CalmError,
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = CalmErrorContainer,
+    onErrorContainer = CalmOnErrorContainer
 )
 
 private val HighContrastLightColorScheme = lightColorScheme(
@@ -118,28 +125,35 @@ private val HighContrastLightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = CalmMint,
-    onPrimary = Color(0xFF092925),
-    primaryContainer = Color(0xFF174743),
-    onPrimaryContainer = Color(0xFFD6F5EE),
-    secondary = CalmPremiumTeal,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF1F3539),
-    onSecondaryContainer = CalmMint,
+    primary = CalmDarkPrimary,
+    onPrimary = Color(0xFF0E1D34),
+    primaryContainer = CalmDarkSurfaceVariant,
+    onPrimaryContainer = CalmDarkMainText,
+    secondary = CalmDarkSecondary,
+    onSecondary = Color(0xFF10223C),
+    secondaryContainer = CalmDarkSurfaceVariant,
+    onSecondaryContainer = CalmDarkMainText,
     tertiary = CalmGentleBlue,
-    onTertiary = Color(0xFF142930),
-    tertiaryContainer = Color(0xFF233940),
-    onTertiaryContainer = CalmSoftLavender,
+    onTertiary = Color(0xFF0E1D34),
+    tertiaryContainer = CalmDarkSurfaceContainerHigh,
+    onTertiaryContainer = CalmDarkMainText,
     background = CalmDarkBackground,
-    onBackground = Color(0xFFE5EEEF),
+    onBackground = CalmDarkMainText,
     surface = CalmDarkSurface,
-    onSurface = Color(0xFFE5EEEF),
+    onSurface = CalmDarkMainText,
     surfaceVariant = CalmDarkSurfaceVariant,
-    onSurfaceVariant = Color(0xFFB0C4C7),
+    onSurfaceVariant = CalmDarkSecondaryText,
+    surfaceContainerLowest = CalmDarkBackground,
+    surfaceContainerLow = CalmDarkSurface,
+    surfaceContainer = CalmDarkSurfaceVariant,
+    surfaceContainerHigh = CalmDarkSurfaceContainerHigh,
+    surfaceContainerHighest = Color(0xFF2E4768),
     outline = CalmDarkOutline,
     outlineVariant = CalmDarkOutlineVariant,
     error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005)
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6)
 )
 
 private val HighContrastDarkColorScheme = darkColorScheme(
@@ -219,23 +233,23 @@ fun SMAAndroidTheme(
     val calmCareColors = remember(selectedDark, accessibilityState.highContrast) {
         if (selectedDark) {
             CalmCareColors(
-                deepOcean = CalmMint,
-                premiumTeal = CalmPremiumTeal,
-                mint = CalmMint,
-                softMint = Color(0xFF1B3639),
-                mutedSage = CalmGentleBlue,
+                deepOcean = CalmDarkPrimary,
+                premiumTeal = CalmDarkSecondary,
+                mint = CalmDarkPrimary,
+                softMint = CalmDarkSurfaceVariant,
+                mutedSage = CalmDarkSecondaryText,
                 warmIvory = CalmDarkBackground,
                 softMist = CalmDarkSurfaceVariant,
-                slateInk = Color(0xFFE5EEEF),
+                slateInk = CalmDarkMainText,
                 gentleBlue = CalmGentleBlue,
-                softLavender = CalmSoftLavender,
+                softLavender = CalmDarkSecondary,
                 glassFill = CalmGlassFillDark,
                 glassBorder = if (accessibilityState.highContrast) Color.White else CalmGlassBorderDark,
                 heroGradient = Brush.linearGradient(
-                    colors = listOf(Color(0xFF1B454B), Color(0xFF1A6B65))
+                    colors = listOf(Color(0xFF1B2B42), Color(0xFF233650))
                 ),
                 secondaryGradient = Brush.linearGradient(
-                    colors = listOf(Color(0xFF223A44), Color(0xFF333555))
+                    colors = listOf(Color(0xFF1B2B42), Color(0xFF2A405E))
                 ),
                 isDark = true
             )

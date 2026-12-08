@@ -46,6 +46,7 @@ import com.smamove.android.feature.avatar.ProfilePictureStorage
 import com.smamove.android.feature.avatar.SmaAvatar
 import com.smamove.android.feature.profile.ProfileUiState
 import com.smamove.android.feature.profile.ProfileViewModel
+import com.smamove.android.ui.animations.smaDialogEntrance
 import com.smamove.android.ui.components.CalmGlassSurface
 import com.smamove.android.ui.components.SmaBottomNavigationBar
 import com.smamove.android.ui.components.SmaNavDestination
@@ -108,6 +109,7 @@ fun ProfileSettingsScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             SmaTopAppBar(
                 title = "Profile & Settings",
@@ -124,7 +126,7 @@ fun ProfileSettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(top = padding.calculateTopPadding())
                 .smaPatientTabSwipeGesture(
                     currentDestination = SmaNavDestination.PROFILE,
                     accessibilityState = accessibilityState,
@@ -135,7 +137,13 @@ fun ProfileSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 16.dp,
+                        bottom = padding.calculateBottomPadding() + 24.dp
+                    ),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 SmaPatientTabSwipeHint(
@@ -252,15 +260,13 @@ fun ProfileSettingsScreen(
                 leadingIcon = Icons.AutoMirrored.Filled.Logout,
                 onClick = { showSignOutConfirmation = true }
             )
-
-            // Bottom clearance so content is never clipped by bottom navigation
-            Spacer(Modifier.height(84.dp))
         }
     }
 }
 
     if (showSignOutConfirmation) {
         AlertDialog(
+            modifier = Modifier.smaDialogEntrance(),
             onDismissRequest = { showSignOutConfirmation = false },
             icon = {
                 Icon(

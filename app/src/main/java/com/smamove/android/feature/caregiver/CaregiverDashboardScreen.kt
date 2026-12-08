@@ -5,6 +5,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +51,7 @@ fun CaregiverDashboardScreen(
     onOpenManageCaregivers: () -> Unit,
     onOpenTaskDetails: (Int) -> Unit,
     onOpenAcceptInvitation: () -> Unit = {},
+    onOpenScheduleTask: (Int?) -> Unit = {},
     onSignOut: () -> Unit
 ) {
     val circleState by careCircleViewModel.uiState.collectAsState()
@@ -77,10 +79,19 @@ fun CaregiverDashboardScreen(
     val selectedPatient = circleState.selectedPatient
     val patientSummary = circleState.selectedPatientSummary
     val tasks = circleState.selectedPatientTasks
+    val upcomingTasks = circleState.selectedPatientUpcomingTasks
+    val assistanceRequests = circleState.selectedPatientAssistanceRequests
+    val recentActivity = circleState.selectedPatientRecentActivity
+    val taskSummary = circleState.selectedPatientTaskSummary
     var assistTargetTask by remember { mutableStateOf<com.smamove.android.core.network.dto.CareTaskData?>(null) }
+    var provideHelpTarget by remember { mutableStateOf<com.smamove.android.core.network.dto.CareTaskData?>(null) }
+    var provideHelpNote by remember { mutableStateOf("") }
+    var cancelTargetTask by remember { mutableStateOf<com.smamove.android.core.network.dto.CareTaskData?>(null) }
+    var cancelReason by remember { mutableStateOf("") }
 
-    val completedCount = tasks.count { it.isTaskCompleted }
-    val progress = if (tasks.isEmpty()) 0f else completedCount.toFloat() / tasks.size
+    val completedCount = taskSummary?.completedTasks ?: tasks.count { it.isTaskCompleted }
+    val totalTasksCount = taskSummary?.totalTasks ?: tasks.size
+    val progress = if (totalTasksCount <= 0) 0f else (taskSummary?.progressPercent?.div(100f) ?: (completedCount.toFloat() / totalTasksCount))
 
     val isReducedMotion = rememberSmaReducedMotion()
     val animatedProgress by animateFloatAsState(
@@ -102,25 +113,6 @@ fun CaregiverDashboardScreen(
             SmaTopAppBar(
                 title = "Caregiver Companion",
                 onOpenProfile = onSignOut
-            )
-        },
-        bottomBar = {
-            SmaRoleBottomNavigationBar(
-                currentDestination = "patients",
-                destinations = listOf(
-                    Triple("patients", Icons.Default.Group, "Patients"),
-                    Triple("updates", Icons.Default.Notifications, "Updates"),
-                    Triple("connections", Icons.Default.PersonAdd, "Invitations"),
-                    Triple("logout", Icons.AutoMirrored.Filled.Logout, "Sign Out")
-                ),
-                onNavigate = { dest ->
-                    when (dest) {
-                        "patients" -> Unit
-                        "updates" -> onOpenSharedUpdates()
-                        "connections" -> onOpenManageCaregivers()
-                        "logout" -> onSignOut()
-                    }
-                }
             )
         }
     ) { padding ->
@@ -279,6 +271,68 @@ fun CaregiverDashboardScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // Linked-Patient Switcher (supports switching across multiple linked patients)
+            if (patients.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (patients.size > 1) "Switch Linked Patient (${patients.size})" else "Linked Patient",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        patients.forEach { patient ->
+                            val isSelected = selectedPatient?.patientUserId == patient.patientUserId
+                            val label = if (patient.accessStatus == "approved") {
+                                patient.patientName
+                            } else {
+                                "${patient.patientName} (${patient.accessStatus.replaceFirstChar { it.uppercase() }})"
+                            }
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { careCircleViewModel.selectPatient(patient) },
+                                label = { Text(label) },
+                                leadingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (circleState.isLoadingPatientDetails) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            circleState.patientDetailsError?.let { detailsErr ->
+                SmaInfoCallout(
+                    title = "Care Plan Unavailable",
+                    text = detailsErr,
+                    icon = Icons.Default.Lock,
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+                if (selectedPatient != null && selectedPatient.accessStatus == "approved") {
+                    SmaOutlinedButton(
+                        text = "Retry Patient Sync",
+                        onClick = { careCircleViewModel.loadPatientDetails(selectedPatient.patientUserId) }
+                    )
                 }
             }
 
@@ -470,7 +524,10 @@ fun CaregiverDashboardScreen(
                         )
                     }
                 }
-            } else if (!circleState.isLoading) {
+            } else if (circleState.isLoading) {
+                SmaLoadingSkeletonCard(lines = 3)
+                SmaLoadingSkeletonCard(lines = 2)
+            } else {
                 // Empty State: Truly no linked patient
                 CalmCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -592,12 +649,94 @@ fun CaregiverDashboardScreen(
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
                         }
+
+                        val pendingCount = taskSummary?.pendingTasks ?: tasks.count { !it.isTaskCompleted }
+                        val assistCount = taskSummary?.assistanceRequests ?: assistanceRequests.size
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SmaStatusChip(
+                                text = "Pending: $pendingCount",
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SmaStatusChip(
+                                text = "Needs Help: $assistCount",
+                                containerColor = if (assistCount > 0) CalmWarningContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = if (assistCount > 0) CalmOnWarningContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (selectedPatient.canScheduleCareTasks) {
+                            SmaPrimaryButton(
+                                text = "Schedule Task",
+                                leadingIcon = Icons.Default.AddTask,
+                                onClick = { onOpenScheduleTask(null) }
+                            )
+                        }
+                    }
+                }
+
+                // Assistance Requests Section
+                if (assistanceRequests.isNotEmpty()) {
+                    SmaSectionHeader(
+                        title = "Assistance Requests (${assistanceRequests.size})",
+                        subtitle = "Patient requested help on these tasks"
+                    )
+                    assistanceRequests.forEach { reqTask ->
+                        CalmCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardSubtle,
+                            containerColor = CalmWarningContainer.copy(alpha = 0.4f),
+                            borderColor = CalmWarning
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = reqTask.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SmaStatusChip(
+                                        text = "Needs Assistance",
+                                        containerColor = CalmWarningContainer,
+                                        contentColor = CalmOnWarningContainer
+                                    )
+                                }
+                                if (!reqTask.assistanceNote.isNullOrBlank()) {
+                                    Text(
+                                        text = "Patient note: ${reqTask.assistanceNote}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (selectedPatient.canEditAssistance) {
+                                    SmaPrimaryButton(
+                                        text = "Mark Assistance Provided",
+                                        leadingIcon = Icons.Default.Check,
+                                        onClick = {
+                                            provideHelpNote = ""
+                                            provideHelpTarget = reqTask
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
                 // Authorized Care Tasks Section Header
                 SmaSectionHeader(
-                    title = "Authorized Care Tasks",
+                    title = "Today's Schedule",
                     actionText = "Activity Feed",
                     onActionClick = onOpenSharedUpdates
                 )
@@ -653,7 +792,7 @@ fun CaregiverDashboardScreen(
                                         )
                                     }
 
-                                    Column {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
                                             text = task.title,
                                             style = MaterialTheme.typography.titleSmall,
@@ -665,24 +804,231 @@ fun CaregiverDashboardScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        if (task.taskSource == "professional") {
+                                            SmaStatusChip(
+                                                text = "Clinician Recommended (Approved)",
+                                                containerColor = CalmSoftMist,
+                                                contentColor = CalmDeepOcean
+                                            )
+                                        }
+                                        task.safetyInstructions?.takeIf { it.isNotBlank() }?.let { safety ->
+                                            Text(
+                                                text = "Safety: $safety",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        val statusLabel = when (task.occurrenceStatus) {
+                                            "completed" -> "Completed"
+                                            "assistance_provided" -> "Assistance Provided"
+                                            "needs_assistance" -> "Needs Assistance"
+                                            "skipped" -> "Skipped"
+                                            "postponed" -> "Postponed"
+                                            else -> "Pending"
+                                        }
+                                        val statusColors = when (task.occurrenceStatus) {
+                                            "completed", "assistance_provided" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                                            "needs_assistance" -> CalmWarningContainer to CalmOnWarningContainer
+                                            else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                        SmaStatusChip(
+                                            text = statusLabel,
+                                            containerColor = statusColors.first,
+                                            contentColor = statusColors.second
+                                        )
+                                        task.assistanceNote?.takeIf { it.isNotBlank() }?.let { reqNote ->
+                                            Text(
+                                                text = "Patient note: $reqNote",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = CalmOnWarningContainer
+                                            )
+                                        }
+                                        task.assistanceProviderNote?.takeIf { it.isNotBlank() }?.let { provNote ->
+                                            Text(
+                                                text = "Caregiver note: $provNote",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                     }
                                 }
 
                                 if (task.isTaskCompleted) {
-                                    SmaStatusChip(
-                                        text = "Done",
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else if (selectedPatient.canEditAssistance) {
-                                    OutlinedButton(
-                                        onClick = { assistTargetTask = task },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        shape = CalmShapes.Control
-                                    ) {
-                                        Text("Assist", style = MaterialTheme.typography.labelSmall)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (selectedPatient.canScheduleCareTasks && task.taskSource == "caregiver") {
+                                            IconButton(
+                                                onClick = { onOpenScheduleTask(task.id) },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Edit,
+                                                    contentDescription = "Edit scheduled task"
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    cancelReason = ""
+                                                    cancelTargetTask = task
+                                                },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.DeleteOutline,
+                                                    contentDescription = "Cancel scheduled task",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (selectedPatient.canScheduleCareTasks && task.taskSource == "caregiver") {
+                                            IconButton(
+                                                onClick = { onOpenScheduleTask(task.id) },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Edit,
+                                                    contentDescription = "Edit scheduled task"
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    cancelReason = ""
+                                                    cancelTargetTask = task
+                                                },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.DeleteOutline,
+                                                    contentDescription = "Cancel scheduled task",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                        if (selectedPatient.canEditAssistance) {
+                                            OutlinedButton(
+                                                onClick = { assistTargetTask = task },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                                shape = CalmShapes.Control
+                                            ) {
+                                                Text("Assist", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Upcoming Tasks (Next 7 Days)
+                if (upcomingTasks.isNotEmpty()) {
+                    SmaSectionHeader(
+                        title = "Upcoming Tasks",
+                        subtitle = "${upcomingTasks.size} scheduled over the next 7 days"
+                    )
+                    upcomingTasks.take(6).forEach { upTask ->
+                        CalmCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardSubtle,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            borderColor = MaterialTheme.colorScheme.outlineVariant
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = upTask.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "${upTask.occurrenceDate ?: ""} • ${upTask.scheduledTime ?: ""} • ${upTask.category ?: ""}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        SmaStatusChip(
+                                            text = upTask.scheduleType.replace("_", " ").replaceFirstChar { it.uppercase() },
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (upTask.occurrenceStatus != "pending") {
+                                            SmaStatusChip(
+                                                text = upTask.occurrenceStatus.replace("_", " ").replaceFirstChar { it.uppercase() },
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
+                                }
+                                if (selectedPatient.canScheduleCareTasks && upTask.taskSource == "caregiver") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IconButton(
+                                            onClick = { onOpenScheduleTask(upTask.id) },
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "Edit upcoming task"
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                cancelReason = ""
+                                                cancelTargetTask = upTask
+                                            },
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = "Cancel upcoming task",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Recent Activity
+                if (recentActivity.isNotEmpty()) {
+                    SmaSectionHeader(
+                        title = "Recent Activity",
+                        subtitle = "Latest status & assistance updates"
+                    )
+                    recentActivity.take(5).forEach { act ->
+                        CalmCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardSubtle,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            borderColor = MaterialTheme.colorScheme.outlineVariant
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "${act.taskTitle} → ${act.statusTo.replace("_", " ")}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${act.actorRole.replaceFirstChar { it.uppercase() }} • ${act.occurrenceDate}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -693,6 +1039,191 @@ fun CaregiverDashboardScreen(
                     text = "The patient has not granted permission to view detailed daily care tasks. Contact your patient to update permissions.",
                     icon = Icons.Default.Lock
                 )
+            }
+
+            // MoveTrack Summaries Section (Permission + Consent Gated)
+            if (selectedPatient != null && selectedPatient.accessStatus == "approved") {
+                val colorScheme = MaterialTheme.colorScheme
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CalmShapes.CardLarge,
+                    color = colorScheme.surface,
+                    tonalElevation = 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "MoveTrack Summaries",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        if (!selectedPatient.canReceiveSummaries) {
+                            SmaInfoCallout(
+                                text = "MoveTrack summaries are restricted by patient permissions.",
+                                icon = Icons.Default.Lock
+                            )
+                        } else if (circleState.selectedPatientMoveTrackNotice != null) {
+                            SmaInfoCallout(
+                                text = circleState.selectedPatientMoveTrackNotice!!,
+                                icon = Icons.Default.Lock
+                            )
+                        } else if (circleState.selectedPatientMoveTrackSessions.isEmpty()) {
+                            Text(
+                                text = "No completed MoveTrack sessions recorded yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            circleState.selectedPatientMoveTrackSessions.forEach { session ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = session.sessionType,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = buildString {
+                                                append(session.startTime.ifBlank { "Recent" })
+                                                append(" • ")
+                                                append("${session.durationSeconds}s")
+                                                if (session.consistencyPercentage != null) {
+                                                    append(" • ${session.consistencyPercentage}% stability")
+                                                }
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    SmaStatusChip(
+                                        text = session.displayTrackingQuality,
+                                        containerColor = colorScheme.surfaceVariant,
+                                        contentColor = colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Non-diagnostic posture guidance summary only. No camera images or video are shared.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Appointments & Reminders Section (Permission can_assist_appointments Gated)
+            if (selectedPatient != null && selectedPatient.accessStatus == "approved") {
+                val colorScheme = MaterialTheme.colorScheme
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CalmShapes.CardLarge,
+                    color = colorScheme.surface,
+                    tonalElevation = 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Appointments & Reminders",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        when {
+                            !selectedPatient.canAssistAppointments -> {
+                                SmaInfoCallout(
+                                    text = "Appointment coordination is restricted by patient permissions.",
+                                    icon = Icons.Default.Lock
+                                )
+                            }
+                            circleState.isLoadingAppointments -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = "Loading appointments...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            circleState.appointmentsError != null -> {
+                                SmaInfoCallout(
+                                    text = circleState.appointmentsError!!,
+                                    icon = Icons.Default.Warning
+                                )
+                                OutlinedButton(
+                                    onClick = { careCircleViewModel.retryLoadPatientAppointments() },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shape = CalmShapes.Control
+                                ) {
+                                    Text("Retry")
+                                }
+                            }
+                            circleState.selectedPatientAppointments.isEmpty() -> {
+                                Text(
+                                    text = "No upcoming appointments scheduled.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorScheme.onSurfaceVariant
+                                )
+                            }
+                            else -> {
+                                circleState.selectedPatientAppointments.forEach { appt ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = CalmShapes.CardSubtle,
+                                        color = colorScheme.background
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = appt.sessionType,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "${appt.appointmentDate} • ${appt.appointmentTime}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = listOfNotNull(
+                                                        appt.specialistName.takeIf { it.isNotBlank() },
+                                                        appt.specialistTitle?.takeIf { it.isNotBlank() }
+                                                    ).joinToString(" • "),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = colorScheme.primary
+                                                )
+                                            }
+                                            SmaStatusChip(
+                                                text = appt.status.replaceFirstChar { it.uppercase() },
+                                                containerColor = colorScheme.surfaceVariant,
+                                                contentColor = colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Quick Actions: Link Another Patient & Shared Updates
@@ -800,9 +1331,9 @@ fun CaregiverDashboardScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (!activeTask.instructions.isNullOrBlank()) {
+                    if (!activeTask.description.isNullOrBlank()) {
                         Text(
-                            text = activeTask.instructions,
+                            text = activeTask.description,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -812,7 +1343,7 @@ fun CaregiverDashboardScreen(
                 Button(
                     onClick = {
                         careCircleViewModel.assistPatientTask(
-                            patientId = selectedPatient.patientId,
+                            patientId = selectedPatient.patientUserId,
                             taskId = activeTask.id,
                             isCompleted = true,
                             onSuccess = { assistTargetTask = null }
@@ -826,6 +1357,89 @@ fun CaregiverDashboardScreen(
             dismissButton = {
                 TextButton(onClick = { assistTargetTask = null }) {
                     Text("Close")
+                }
+            }
+        )
+    }
+
+    val helpTask = provideHelpTarget
+    if (helpTask != null && selectedPatient != null && selectedPatient.canEditAssistance) {
+        AlertDialog(
+            onDismissRequest = { provideHelpTarget = null },
+            title = { Text("Mark Assistance Provided", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(helpTask.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = provideHelpNote,
+                        onValueChange = { provideHelpNote = it },
+                        label = { Text("Optional Caregiver Note") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        careCircleViewModel.markAssistanceProvided(
+                            patientId = selectedPatient.patientUserId,
+                            taskId = helpTask.id,
+                            occurrenceDate = helpTask.occurrenceDate,
+                            note = provideHelpNote.trim().ifBlank { null },
+                            onSuccess = { provideHelpTarget = null }
+                        )
+                    },
+                    enabled = !circleState.isLoading
+                ) {
+                    Text("Confirm Assistance")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { provideHelpTarget = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    val cancelTask = cancelTargetTask
+    if (cancelTask != null && selectedPatient != null && selectedPatient.canScheduleCareTasks) {
+        AlertDialog(
+            onDismissRequest = { cancelTargetTask = null },
+            title = { Text("Cancel Scheduled Task?", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Cancelling \"${cancelTask.title}\" stops future occurrences while preserving past completed records.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = cancelReason,
+                        onValueChange = { cancelReason = it },
+                        label = { Text("Reason (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 2
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        careCircleViewModel.cancelCareTask(
+                            patientId = selectedPatient.patientUserId,
+                            taskId = cancelTask.id,
+                            reason = cancelReason.trim().ifBlank { null },
+                            onSuccess = { cancelTargetTask = null }
+                        )
+                    }
+                ) {
+                    Text("Cancel Task")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { cancelTargetTask = null }) {
+                    Text("Keep")
                 }
             }
         )

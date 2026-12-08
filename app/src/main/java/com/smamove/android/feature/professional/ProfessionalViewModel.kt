@@ -6,7 +6,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smamove.android.core.network.NetworkResult
 import com.smamove.android.core.network.dto.AuthorizedPatientItem
+import com.smamove.android.core.network.dto.CareTaskData
+import com.smamove.android.core.network.dto.PatientClinicalDataResponse
 import com.smamove.android.core.network.dto.PendingProfessionalRequestItem
+import com.smamove.android.core.network.dto.RecommendCareTaskRequest
+import com.smamove.android.core.network.dto.ProfessionalConnectionHistoryItem
 import com.smamove.android.core.network.dto.ProfessionalDocumentData
 import com.smamove.android.feature.auth.AuthRepository
 import com.smamove.android.feature.records.DocumentFileValidator
@@ -27,6 +31,7 @@ data class ProfessionalUiState(
     val isRefreshing: Boolean = false,
     val verificationStatus: String = "not_submitted",
     val isVerified: Boolean = false,
+    val isDemoAccount: Boolean = false,
     val canAccessClinicalRecords: Boolean = false,
     val professionCategory: String? = null,
     val registrationNumber: String? = null,
@@ -45,7 +50,17 @@ data class ProfessionalUiState(
     val documents: List<ProfessionalDocumentData> = emptyList(),
     val authorizedPatients: List<AuthorizedPatientItem> = emptyList(),
     val pendingRequests: List<PendingProfessionalRequestItem> = emptyList(),
+    val connectionHistory: List<ProfessionalConnectionHistoryItem> = emptyList(),
     val patientsNotice: String? = null,
+    val patientsError: String? = null,
+    val selectedPatient: AuthorizedPatientItem? = null,
+    val selectedPatientClinicalData: PatientClinicalDataResponse? = null,
+    val isLoadingClinicalData: Boolean = false,
+    val clinicalDataError: String? = null,
+    val patientRecommendations: List<CareTaskData> = emptyList(),
+    val isLoadingRecommendations: Boolean = false,
+    val isSubmittingRecommendation: Boolean = false,
+    val recommendationError: String? = null,
     val isUploadingDocument: Boolean = false,
     val uploadingDocType: String? = null,
     val submissionSuccess: Boolean = false,
@@ -97,6 +112,9 @@ class ProfessionalViewModel(
                 is NetworkResult.Success -> {
                     val statusData = statusRes.data
                     val isVerified = statusData.verificationStatus == "verified"
+                    val isDemo = (email?.equals("professional.demo@smamove.test", ignoreCase = true) == true) ||
+                        (statusData.verificationNotes?.contains("DEMO / SANDBOX", ignoreCase = true) == true) ||
+                        (statusData.professionalTitle?.contains("DEMO / SANDBOX", ignoreCase = true) == true)
 
                     _uiState.update {
                         it.copy(
@@ -106,6 +124,7 @@ class ProfessionalViewModel(
                             userEmail = email,
                             verificationStatus = statusData.verificationStatus,
                             isVerified = isVerified,
+                            isDemoAccount = isDemo,
                             canAccessClinicalRecords = statusData.canAccessClinicalRecords,
                             professionCategory = statusData.professionCategory,
                             registrationNumber = statusData.registrationNumber,
@@ -152,6 +171,7 @@ class ProfessionalViewModel(
      */
     fun loadPatients() {
         viewModelScope.launch {
+            _uiState.update { it.copy(patientsError = null) }
             val patientsRes = withContext(ioDispatcher) { professionalRepository.getAuthorizedPatients() }
             when (patientsRes) {
                 is NetworkResult.Success -> {
@@ -159,18 +179,17 @@ class ProfessionalViewModel(
                         it.copy(
                             authorizedPatients = patientsRes.data.patients,
                             pendingRequests = patientsRes.data.pendingRequests,
+                            connectionHistory = patientsRes.data.connectionHistory,
                             patientsNotice = patientsRes.data.notice,
-                            error = null
+                            patientsError = null
                         )
                     }
                 }
 
                 is NetworkResult.Error -> {
-                    // Non-fatal if patients fail while status succeeded, but record error if needed
                     _uiState.update {
                         it.copy(
-                            authorizedPatients = emptyList(),
-                            patientsNotice = patientsRes.message
+                            patientsError = patientsRes.message
                         )
                     }
                 }
@@ -387,6 +406,148 @@ class ProfessionalViewModel(
                 }
                 is NetworkResult.Error -> {
                     _uiState.update { it.copy(error = res.message) }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun openPatientWorkspace(patient: AuthorizedPatientItem) {
+        _uiState.update {
+            it.copy(
+                selectedPatient = patient,
+                selectedPatientClinicalData = null,
+                patientRecommendations = emptyList(),
+                recommendationError = null,
+                isLoadingClinicalData = true,
+                clinicalDataError = null
+            )
+        }
+        loadPatientClinicalData(patient.patientUserId)
+        loadPatientRecommendations(patient.patientUserId)
+    }
+
+    fun closePatientWorkspace() {
+        _uiState.update {
+            it.copy(
+                selectedPatient = null,
+                selectedPatientClinicalData = null,
+                patientRecommendations = emptyList(),
+                recommendationError = null,
+                isLoadingClinicalData = false,
+                clinicalDataError = null
+            )
+        }
+    }
+
+    fun loadPatientRecommendations(patientId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingRecommendations = true, recommendationError = null) }
+            val res = withContext(ioDispatcher) {
+                professionalRepository.getPatientRecommendations(patientId)
+            }
+            if (_uiState.value.selectedPatient?.patientUserId != patientId) return@launch
+            when (res) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingRecommendations = false,
+                            patientRecommendations = res.data,
+                            recommendationError = null
+                        )
+                    }
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingRecommendations = false,
+                            recommendationError = res.message
+                        )
+                    }
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun submitCareRecommendation(
+        patientId: Int,
+        title: String,
+        description: String,
+        safetyInstructions: String?,
+        category: String,
+        scheduleType: String,
+        scheduledTime: String,
+        recurrenceDays: String? = null,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        if (_uiState.value.isSubmittingRecommendation) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingRecommendation = true, recommendationError = null) }
+            val res = withContext(ioDispatcher) {
+                professionalRepository.recommendCareTask(
+                    RecommendCareTaskRequest(
+                        patientId = patientId,
+                        title = title.trim(),
+                        description = description.trim(),
+                        safetyInstructions = safetyInstructions?.trim()?.ifBlank { null },
+                        category = category,
+                        scheduledTime = scheduledTime.ifBlank { "09:00 AM" },
+                        scheduleType = scheduleType,
+                        recurrenceDays = recurrenceDays
+                    )
+                )
+            }
+            when (res) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingRecommendation = false,
+                            message = res.message.ifBlank { "Care recommendation sent to patient for approval." }
+                        )
+                    }
+                    loadPatientRecommendations(patientId)
+                    onComplete(true, res.message.ifBlank { "Care recommendation sent to patient for approval." })
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingRecommendation = false,
+                            recommendationError = res.message
+                        )
+                    }
+                    onComplete(false, res.message)
+                }
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun loadPatientClinicalData(patientId: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingClinicalData = true, clinicalDataError = null) }
+            val res = withContext(ioDispatcher) {
+                professionalRepository.getAuthorizedPatientClinicalData(patientId)
+            }
+            if (_uiState.value.selectedPatient?.patientUserId != patientId) return@launch
+            when (res) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingClinicalData = false,
+                            selectedPatientClinicalData = res.data,
+                            clinicalDataError = null
+                        )
+                    }
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingClinicalData = false,
+                            selectedPatientClinicalData = null,
+                            clinicalDataError = res.message
+                        )
+                    }
                 }
                 is NetworkResult.Loading -> Unit
             }

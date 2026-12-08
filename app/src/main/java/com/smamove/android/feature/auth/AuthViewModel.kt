@@ -379,6 +379,57 @@ class AuthViewModel(
         )
     }
 
+    fun requestPasswordReset(
+        email: String,
+        onResult: (success: Boolean, message: String, devToken: String?) -> Unit
+    ) {
+        val trimmed = email.trim()
+        if (!isValidEmail(trimmed)) {
+            onResult(false, "Please enter a valid email address.", null)
+            return
+        }
+        viewModelScope.launch {
+            val res = withContext(ioDispatcher) { repository.requestPasswordReset(trimmed) }
+            when (res) {
+                is NetworkResult.Success -> onResult(
+                    true,
+                    res.data.message.ifBlank { res.message },
+                    res.data.devResetToken
+                )
+                is NetworkResult.Error -> onResult(false, res.message, null)
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
+    fun resetPassword(
+        token: String,
+        newPassword: String,
+        onResult: (success: Boolean, message: String) -> Unit
+    ) {
+        if (token.isBlank()) {
+            onResult(false, "Reset token is required.")
+            return
+        }
+        val passwordValid = newPassword.length >= 8 &&
+            newPassword.any { it.isUpperCase() } &&
+            newPassword.any { it.isLowerCase() } &&
+            newPassword.any { it.isDigit() } &&
+            newPassword.any { !it.isLetterOrDigit() }
+        if (!passwordValid) {
+            onResult(false, "Password must contain 8+ chars with upper, lower, number, and symbol.")
+            return
+        }
+        viewModelScope.launch {
+            val res = withContext(ioDispatcher) { repository.resetPassword(token, newPassword) }
+            when (res) {
+                is NetworkResult.Success -> onResult(true, res.message.ifBlank { "Password updated. You can now sign in." })
+                is NetworkResult.Error -> onResult(false, res.message)
+                is NetworkResult.Loading -> Unit
+            }
+        }
+    }
+
     private fun isValidEmail(email: String): Boolean {
         return try {
             val pattern = android.util.Patterns.EMAIL_ADDRESS

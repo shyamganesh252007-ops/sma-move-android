@@ -8,14 +8,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
@@ -58,6 +66,7 @@ import com.smamove.android.core.network.ApiService
 import com.smamove.android.core.security.AppLockSecurityManager
 import com.smamove.android.core.security.EncryptedTokenStorage
 import com.smamove.android.ui.components.AppLockScreen
+import com.smamove.android.ui.components.SmaRoleBottomNavigationBar
 
 // Authentication
 import com.smamove.android.feature.auth.AuthRepository
@@ -90,6 +99,7 @@ import com.smamove.android.feature.caregiver.CareCircleRepository
 import com.smamove.android.feature.caregiver.CareCircleViewModel
 import com.smamove.android.feature.caregiver.CareCircleViewModelFactory
 import com.smamove.android.feature.caregiver.CaregiverDashboardScreen
+import com.smamove.android.feature.caregiver.ScheduleCareTaskScreen
 import com.smamove.android.feature.caregiver.CaregiverInvitationAcceptScreen
 import com.smamove.android.feature.caregiver.InviteCaregiverScreen
 import com.smamove.android.feature.caregiver.ManageConnectedCaregiversScreen
@@ -101,11 +111,16 @@ import com.smamove.android.feature.careplan.CarePlanViewModel
 import com.smamove.android.feature.careplan.CarePlanViewModelFactory
 import com.smamove.android.feature.careplan.CareTaskDetailsScreen
 import com.smamove.android.feature.careplan.DailyCarePlanDetailsScreen
+import com.smamove.android.feature.health.CareRemindersScreen
 import com.smamove.android.feature.health.DoctorVisitSummaryScreen
+import com.smamove.android.feature.health.EnergyPacingScreen
 import com.smamove.android.feature.health.HealthRepository
 import com.smamove.android.feature.health.HealthTrackerScreen
 import com.smamove.android.feature.health.HealthViewModel
+import com.smamove.android.feature.health.HelpMeTodayScreen
 import com.smamove.android.feature.health.MyProgressScreen
+import com.smamove.android.feature.health.WellbeingHubRepository
+import com.smamove.android.feature.health.WellbeingHubViewModel
 import com.smamove.android.feature.journal.CheckInConfirmationScreen
 import com.smamove.android.feature.journal.JournalRepository
 import com.smamove.android.feature.journal.JournalViewModel
@@ -122,6 +137,7 @@ import com.smamove.android.feature.movetrack.MoveTrackRepository
 import com.smamove.android.feature.movetrack.MoveTrackViewModel
 import com.smamove.android.feature.movetrack.MoveTrackViewModelFactory
 import com.smamove.android.feature.movetrack.MoveTrackConsentStore
+import com.smamove.android.feature.movetrack.MoveTrackHistoryScreen
 import com.smamove.android.feature.movetrack.SharedPreferencesMoveTrackSyncQueue
 import com.smamove.android.feature.patient.PatientDashboardRepository
 import com.smamove.android.feature.patient.PatientDashboardScreen
@@ -382,6 +398,16 @@ fun AppNavigation(
                     HealthViewModel(healthRepository)
                 }
 
+                val wellbeingHubRepository = remember(storage) {
+                    WellbeingHubRepository(
+                        tokenStorage = storage,
+                        securePreferences = EncryptedTokenStorage.createEncryptedPreferences(context)
+                    )
+                }
+                val wellbeingHubViewModel: WellbeingHubViewModel = remember(wellbeingHubRepository) {
+                    WellbeingHubViewModel(wellbeingHubRepository)
+                }
+
                 val patientDashboardRepository = remember(apiService, storage) {
                     PatientDashboardRepository(
                         apiService = apiService,
@@ -393,8 +419,10 @@ fun AppNavigation(
                     factory = PatientDashboardViewModelFactory(patientDashboardRepository)
                 )
 
-                val moveTrackConsentStore = remember(context) {
-                    MoveTrackConsentStore(context.applicationContext)
+                val moveTrackConsentStore = remember(context, storage) {
+                    MoveTrackConsentStore(context.applicationContext) {
+                        storage.getUserId()?.takeIf { it > 0 }
+                    }
                 }
 
                 val moveTrackSyncQueue = remember(context) {
@@ -414,46 +442,9 @@ fun AppNavigation(
                     factory = MoveTrackViewModelFactory(moveTrackRepository, moveTrackConsentStore)
                 )
 
-                // --------------------------------------------------
-                // 3. Global session expiry observer
-                // --------------------------------------------------
-
-                LaunchedEffect(Unit) {
-                    SessionExpiryHandler.expiryEvents.collect {
-
-                        val currentRoute =
-                            navController.currentDestination?.route
-
-                        val isAuthRoute =
-                            currentRoute == Routes.ROLE_SELECTION ||
-                                    currentRoute == Routes.PATIENT_LOGIN ||
-                                    currentRoute == ROUTE_PATIENT_REGISTRATION ||
-                                    currentRoute == ROUTE_FAMILY_LOGIN ||
-                                    currentRoute == Routes.CAREGIVER_REGISTRATION ||
-                                    currentRoute?.startsWith(Routes.CAREGIVER_VERIFICATION) == true ||
-                                    currentRoute == Routes.PROFESSIONAL_LOGIN ||
-                                    currentRoute == Routes.PROFESSIONAL_REGISTRATION
-
-                        if (!isAuthRoute) {
-                            journalViewModel.clearInMemorySession()
-                            carePlanViewModel.clearInMemorySession()
-                            healthViewModel.clearInMemorySession()
-                            patientDashboardViewModel.clearInMemorySession()
-                            manager.performLogout()
-
-                            navController.navigate(Routes.ROLE_SELECTION) {
-                                popUpTo(0) {
-                                    inclusive = true
-                                }
-                                launchSingleTop = true
-                            }
-                        }
-                    }
-                }
-
                 // Appointment repository
-                val appointmentRepository = remember(apiService) {
-                    AppointmentRepository(apiService)
+                val appointmentRepository = remember(apiService, storage) {
+                    AppointmentRepository(apiService, storage)
                 }
 
                 // Appointment ViewModel
@@ -511,15 +502,55 @@ fun AppNavigation(
                 // Shared Professional ViewModel (preserves credentials across registration & verification)
                 val professionalViewModel: com.smamove.android.feature.professional.ProfessionalViewModel = viewModel()
 
+                // Global session expiry observer (placed after all ViewModels so full cleanup runs)
+                LaunchedEffect(Unit) {
+                    SessionExpiryHandler.expiryEvents.collect {
+                        val currentRoute = navController.currentDestination?.route
+                        val isAuthRoute =
+                            currentRoute == Routes.ROLE_SELECTION ||
+                                    currentRoute == Routes.PATIENT_LOGIN ||
+                                    currentRoute == ROUTE_PATIENT_REGISTRATION ||
+                                    currentRoute == ROUTE_FAMILY_LOGIN ||
+                                    currentRoute == Routes.CAREGIVER_REGISTRATION ||
+                                    currentRoute?.startsWith(Routes.CAREGIVER_VERIFICATION) == true ||
+                                    currentRoute == Routes.PROFESSIONAL_LOGIN ||
+                                    currentRoute == Routes.PROFESSIONAL_REGISTRATION
+
+                        if (!isAuthRoute) {
+                            journalViewModel.clearInMemorySession()
+                            carePlanViewModel.clearInMemorySession()
+                            healthViewModel.clearInMemorySession()
+                            wellbeingHubViewModel.clearInMemorySession()
+                            patientDashboardViewModel.clearInMemorySession()
+                            medicalRecordsViewModel.clearInMemorySession()
+                            careCircleViewModel.clearInMemorySession()
+                            professionalViewModel.clearInMemorySession()
+                            appointmentViewModel.clearInMemorySession()
+                            moveTrackViewModel.resetSession()
+                            carePlanRepository.clearLocalCache()
+                            manager.performLogout()
+
+                            navController.navigate(Routes.ROLE_SELECTION) {
+                                popUpTo(0) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                }
+
                 val handleSignOut: () -> Unit = {
                     coroutineScope.launch {
                         journalViewModel.clearInMemorySession()
                         carePlanViewModel.clearInMemorySession()
                         healthViewModel.clearInMemorySession()
+                        wellbeingHubViewModel.clearInMemorySession()
                         patientDashboardViewModel.clearInMemorySession()
                         medicalRecordsViewModel.clearInMemorySession()
                         careCircleViewModel.clearInMemorySession()
                         professionalViewModel.clearInMemorySession()
+                        appointmentViewModel.clearInMemorySession()
                         moveTrackViewModel.resetSession()
                         carePlanRepository.clearLocalCache()
                         manager.performLogout()
@@ -538,10 +569,76 @@ fun AppNavigation(
                 // --------------------------------------------------
 
                 val isReducedMotion = rememberSmaReducedMotion()
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
+                val currentUserRole = storage.getUserRole()
 
+                val isCaregiverShellVisible = when {
+                    currentRoute == Routes.CAREGIVER_DASHBOARD -> true
+                    currentRoute == Routes.SHARED_CARE_UPDATES -> true
+                    currentRoute == Routes.CAREGIVER_ACCEPT_INVITATION -> true
+                    currentRoute?.startsWith("caregiver_schedule_task") == true -> true
+                    currentRoute?.startsWith("care_task_details") == true && currentUserRole == "caregiver" -> true
+                    else -> false
+                }
+
+                val caregiverTab = when {
+                    currentRoute == Routes.SHARED_CARE_UPDATES -> "updates"
+                    currentRoute == Routes.CAREGIVER_ACCEPT_INVITATION -> "connections"
+                    else -> "patients"
+                }
+
+                val navigatePatientTab: (String) -> Unit = { targetRoute ->
+                    if (navController.currentDestination?.route != targetRoute) {
+                        navController.navigate(targetRoute) {
+                            popUpTo(Routes.PATIENT_DASHBOARD) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                }
+
+                val navigateCaregiverTab: (String) -> Unit = { targetRoute ->
+                    navController.navigate(targetRoute) {
+                        popUpTo(Routes.CAREGIVER_DASHBOARD) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    bottomBar = {
+                        if (isCaregiverShellVisible) {
+                            SmaRoleBottomNavigationBar(
+                                currentDestination = caregiverTab,
+                                destinations = listOf(
+                                    Triple("patients", Icons.Default.Group, "Patients"),
+                                    Triple("updates", Icons.Default.Notifications, "Updates"),
+                                    Triple("connections", Icons.Default.PersonAdd, "Invitations"),
+                                    Triple("logout", Icons.AutoMirrored.Filled.Logout, "Sign Out")
+                                ),
+                                onNavigate = { dest ->
+                                    when (dest) {
+                                        "patients" -> navigateCaregiverTab(Routes.CAREGIVER_DASHBOARD)
+                                        "updates" -> navigateCaregiverTab(Routes.SHARED_CARE_UPDATES)
+                                        "connections" -> navigateCaregiverTab(Routes.CAREGIVER_ACCEPT_INVITATION)
+                                        "logout" -> handleSignOut()
+                                    }
+                                }
+                            )
+                        }
+                    }
+                ) { shellPadding ->
                 NavHost(
                     navController = navController,
                     startDestination = startDestination,
+                    modifier = Modifier.padding(shellPadding),
                     enterTransition = smaNavEnterTransition(isReducedMotion),
                     exitTransition = smaNavExitTransition(isReducedMotion),
                     popEnterTransition = smaNavPopEnterTransition(isReducedMotion),
@@ -589,6 +686,9 @@ fun AppNavigation(
                                 profileViewModel.refresh()
                                 journalViewModel.loadEntries()
                                 healthViewModel.loadObservations()
+                                appointmentViewModel.loadAppointments()
+                                moveTrackViewModel.loadLocalConsent()
+                                wellbeingHubViewModel.loadAll()
                                 patientDashboardViewModel.refresh()
                                 carePlanViewModel.loadTasks()
                                 medicalRecordsViewModel.loadDocuments(forceRefresh = true)
@@ -741,7 +841,7 @@ fun AppNavigation(
                             },
 
                             onOpenCarePlan = {
-                                navController.navigate(Routes.CARE_PLAN)
+                                navigatePatientTab(Routes.CARE_PLAN)
                             },
 
                             onOpenTaskDetails = { taskId ->
@@ -751,9 +851,7 @@ fun AppNavigation(
                             },
 
                             onOpenJournal = {
-                                navController.navigate(
-                                    Routes.HEALTH_TRACKER
-                                )
+                                navigatePatientTab(Routes.HEALTH_TRACKER)
                             },
 
                             onOpenAppointments = {
@@ -769,9 +867,7 @@ fun AppNavigation(
                             },
 
                             onOpenProfile = {
-                                navController.navigate(
-                                    Routes.PROFILE_SETTINGS
-                                )
+                                navigatePatientTab(Routes.PROFILE_SETTINGS)
                             },
 
                             onOpenAccessibility = {
@@ -807,19 +903,16 @@ fun AppNavigation(
                                 )
                             },
                             onNavigateHome = {
-                                navController.navigate(
-                                    Routes.PATIENT_DASHBOARD
-                                )
+                                navigatePatientTab(Routes.PATIENT_DASHBOARD)
                             },
                             onNavigateJournal = {
-                                navController.navigate(
-                                    Routes.HEALTH_TRACKER
-                                )
+                                navigatePatientTab(Routes.HEALTH_TRACKER)
                             },
                             onNavigateProfile = {
-                                navController.navigate(
-                                    Routes.PROFILE_SETTINGS
-                                )
+                                navigatePatientTab(Routes.PROFILE_SETTINGS)
+                            },
+                            onPlanChanged = {
+                                patientDashboardViewModel.refresh()
                             }
                         )
                     }
@@ -881,15 +974,51 @@ fun AppNavigation(
                             onOpenVisitSummary = {
                                 navController.navigate(Routes.DOCTOR_VISIT_SUMMARY)
                             },
+                            onOpenEnergyPacing = {
+                                navController.navigate(Routes.ENERGY_PACING)
+                            },
+                            onOpenHelpMeToday = {
+                                navController.navigate(Routes.HELP_ME_TODAY)
+                            },
+                            onOpenCareReminders = {
+                                navController.navigate(Routes.CARE_REMINDERS)
+                            },
+                            onOpenMedicalRecords = {
+                                navController.navigate(Routes.MEDICAL_RECORDS)
+                            },
                             onNavigateHome = {
-                                navController.navigate(Routes.PATIENT_DASHBOARD)
+                                navigatePatientTab(Routes.PATIENT_DASHBOARD)
                             },
                             onNavigateCarePlan = {
-                                navController.navigate(Routes.CARE_PLAN)
+                                navigatePatientTab(Routes.CARE_PLAN)
                             },
                             onNavigateProfile = {
-                                navController.navigate(Routes.PROFILE_SETTINGS)
+                                navigatePatientTab(Routes.PROFILE_SETTINGS)
                             }
+                        )
+                    }
+
+                    // 6a. Energy & Pacing Planner
+                    composable(Routes.ENERGY_PACING) {
+                        EnergyPacingScreen(
+                            viewModel = wellbeingHubViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    // 6a2. Help Me Today
+                    composable(Routes.HELP_ME_TODAY) {
+                        HelpMeTodayScreen(
+                            viewModel = wellbeingHubViewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    // 6a3. Care Reminders
+                    composable(Routes.CARE_REMINDERS) {
+                        CareRemindersScreen(
+                            viewModel = wellbeingHubViewModel,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
@@ -914,6 +1043,8 @@ fun AppNavigation(
                             healthViewModel = healthViewModel,
                             carePlanViewModel = carePlanViewModel,
                             dashboardViewModel = patientDashboardViewModel,
+                            wellbeingHubViewModel = wellbeingHubViewModel,
+                            medicalRecordsViewModel = medicalRecordsViewModel,
                             onBack = {
                                 navController.popBackStack()
                             }
@@ -999,17 +1130,13 @@ fun AppNavigation(
                             },
                             onSignOut = handleSignOut,
                             onNavigateHome = {
-                                navController.navigate(
-                                    Routes.PATIENT_DASHBOARD
-                                )
+                                navigatePatientTab(Routes.PATIENT_DASHBOARD)
                             },
                             onNavigateCarePlan = {
-                                navController.navigate(Routes.CARE_PLAN)
+                                navigatePatientTab(Routes.CARE_PLAN)
                             },
                             onNavigateJournal = {
-                                navController.navigate(
-                                    Routes.HEALTH_TRACKER
-                                )
+                                navigatePatientTab(Routes.HEALTH_TRACKER)
                             }
                         )
                     }
@@ -1101,6 +1228,19 @@ fun AppNavigation(
                     composable(Routes.MOVETRACK_PRIVACY_SETTINGS) {
                         MoveTrackPrivacySettingsScreen(
                             viewModel = moveTrackViewModel,
+                            onOpenHistory = {
+                                navController.navigate(Routes.MOVETRACK_HISTORY)
+                            },
+                            onBack = {
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+
+                    // 13b. MoveTrack Session History
+                    composable(Routes.MOVETRACK_HISTORY) {
+                        MoveTrackHistoryScreen(
+                            viewModel = moveTrackViewModel,
                             onBack = {
                                 navController.popBackStack()
                             }
@@ -1137,6 +1277,9 @@ fun AppNavigation(
                         LiveMoveTrackSessionSummaryScreen(
                             durationSeconds = durationSeconds,
                             viewModel = moveTrackViewModel,
+                            onOpenHistory = {
+                                navController.navigate(Routes.MOVETRACK_HISTORY)
+                            },
                             onNavigateHome = {
                                 patientDashboardViewModel.refresh()
                                 navController.navigate(
@@ -1204,14 +1347,10 @@ fun AppNavigation(
                             careCircleViewModel = careCircleViewModel,
                             carePlanViewModel = carePlanViewModel,
                             onOpenSharedUpdates = {
-                                navController.navigate(
-                                    Routes.SHARED_CARE_UPDATES
-                                )
+                                navigateCaregiverTab(Routes.SHARED_CARE_UPDATES)
                             },
                             onOpenManageCaregivers = {
-                                navController.navigate(
-                                    Routes.CAREGIVER_ACCEPT_INVITATION
-                                )
+                                navigateCaregiverTab(Routes.CAREGIVER_ACCEPT_INVITATION)
                             },
                             onOpenTaskDetails = { taskId ->
                                 navController.navigate(
@@ -1219,11 +1358,32 @@ fun AppNavigation(
                                 )
                             },
                             onOpenAcceptInvitation = {
+                                navigateCaregiverTab(Routes.CAREGIVER_ACCEPT_INVITATION)
+                            },
+                            onOpenScheduleTask = { taskId ->
                                 navController.navigate(
-                                    Routes.CAREGIVER_ACCEPT_INVITATION
+                                    Routes.caregiverScheduleTask(taskId)
                                 )
                             },
                             onSignOut = handleSignOut
+                        )
+                    }
+
+                    // 17b. Caregiver Schedule Task
+                    composable(
+                        route = Routes.CAREGIVER_SCHEDULE_TASK,
+                        arguments = listOf(
+                            navArgument("taskId") {
+                                type = NavType.IntType
+                                defaultValue = -1
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val rawId = backStackEntry.arguments?.getInt("taskId") ?: -1
+                        ScheduleCareTaskScreen(
+                            careCircleViewModel = careCircleViewModel,
+                            editingTaskId = if (rawId > 0) rawId else null,
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
@@ -1276,6 +1436,7 @@ fun AppNavigation(
                             onLoginSuccess = {
                                 profileViewModel.refresh()
                                 professionalViewModel.loadData()
+                                appointmentViewModel.loadAppointments()
                                 navController.navigate(
                                     Routes.PROFESSIONAL_PROFILE
                                 ) {
@@ -1423,6 +1584,7 @@ fun AppNavigation(
                             }
                         )
                     }
+                }
                 }
             }
         }

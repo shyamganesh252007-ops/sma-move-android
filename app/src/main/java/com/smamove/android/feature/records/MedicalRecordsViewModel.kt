@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.smamove.android.core.network.NetworkResult
 import com.smamove.android.core.network.dto.DocumentCategory
 import com.smamove.android.core.network.dto.MedicalDocumentDto
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +56,8 @@ sealed interface UploadUiState {
 
 class MedicalRecordsViewModel(
     private val repository: MedicalRecordsRepository,
-    private val localDocumentStore: LocalMedicalDocumentStore? = null
+    private val localDocumentStore: LocalMedicalDocumentStore? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MedicalRecordsUiState>(MedicalRecordsUiState.Loading)
@@ -90,8 +92,12 @@ class MedicalRecordsViewModel(
             when (val result = repository.getMedicalDocuments(activeCategory)) {
                 is NetworkResult.Success -> {
                     cachedDocuments = result.data
-                    _localDocumentIds.value = withContext(Dispatchers.IO) {
-                        localDocumentStore?.getLocalDocumentIds() ?: emptySet()
+                    _localDocumentIds.value = if (localDocumentStore != null) {
+                        withContext(ioDispatcher) {
+                            localDocumentStore.getLocalDocumentIds()
+                        }
+                    } else {
+                        emptySet()
                     }
                     applyFilters()
                 }
@@ -270,11 +276,15 @@ class MedicalRecordsViewModel(
         viewModelScope.launch {
             when (val result = repository.deleteMedicalDocument(documentId)) {
                 is NetworkResult.Success -> {
-                    withContext(Dispatchers.IO) {
-                        localDocumentStore?.deleteLocalDocument(documentId)
-                    }
-                    _localDocumentIds.value = withContext(Dispatchers.IO) {
-                        localDocumentStore?.getLocalDocumentIds() ?: emptySet()
+                    if (localDocumentStore != null) {
+                        withContext(ioDispatcher) {
+                            localDocumentStore.deleteLocalDocument(documentId)
+                        }
+                        _localDocumentIds.value = withContext(ioDispatcher) {
+                            localDocumentStore.getLocalDocumentIds()
+                        }
+                    } else {
+                        _localDocumentIds.value = emptySet()
                     }
                     cachedDocuments = cachedDocuments.filterNot { it.id == documentId }
                     applyFilters()

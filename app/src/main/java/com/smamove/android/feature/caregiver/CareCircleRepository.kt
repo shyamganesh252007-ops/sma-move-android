@@ -529,6 +529,233 @@ class CareCircleRepository(
         }
     }
 
+    suspend fun getPatientCarePlanFull(
+        patientId: Int,
+        date: String? = null
+    ): NetworkResult<CarePlanResponseData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getCareTasks(date = date, patientId = patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load patient care plan." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun scheduleCareTask(
+        request: ScheduleCareTaskRequest
+    ): NetworkResult<CareTaskData?> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.scheduleCareTask(request)
+            if (response.success) {
+                NetworkResult.Success(response.data?.task, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to schedule care task." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun updateCareTask(
+        request: UpdateCareTaskRequest
+    ): NetworkResult<CareTaskData?> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.updateCareTask(request)
+            if (response.success) {
+                NetworkResult.Success(response.data?.task, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to update care task." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun cancelCareTask(
+        request: CancelCareTaskRequest
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.cancelCareTask(request)
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to cancel care task." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun markAssistanceProvided(
+        patientId: Int,
+        taskId: Int,
+        occurrenceDate: String? = null,
+        note: String? = null
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.updateCareTaskStatus(
+                UpdateTaskStatusRequest(
+                    taskId = taskId,
+                    status = "assistance_provided",
+                    occurrenceDate = occurrenceDate,
+                    patientId = patientId,
+                    note = note?.takeIf { it.isNotBlank() }
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to record assistance provided." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun updateCaregiverPermissions(
+        request: UpdateCaregiverPermissionsRequest
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.updateCaregiverPermissions(request)
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to update caregiver permissions." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun getConsents(): NetworkResult<ConsentPreferencesData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getConsents()
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load consent preferences." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun updateConsent(
+        consentType: String,
+        isGranted: Boolean
+    ): NetworkResult<ConsentPreferencesData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.updateConsent(
+                UpdateConsentRequest(consentType = consentType, isGranted = isGranted)
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to update consent preference." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun getPatientAppointments(
+        patientId: Int
+    ): NetworkResult<AppointmentListData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getAppointments(patientId = patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load patient appointments." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun getPatientMoveTrackSessions(
+        patientId: Int,
+        limit: Int = 10
+    ): NetworkResult<MoveTrackSessionsListData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getMoveTrackSessions(
+                patientId = patientId.toLong(),
+                limit = limit.coerceIn(1, 50)
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load MoveTrack summaries." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
     private fun <T> handleHttpException(e: HttpException, requestEpoch: Long): NetworkResult<T> {
         if (e.code() == 401) {
             val isStillCurrent = (requestEpoch == SessionExpiryHandler.currentEpoch())

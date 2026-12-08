@@ -83,7 +83,8 @@ fun ProfessionalRegistrationScreen(
         "modern_medicine_doctor" to "Modern Medicine Doctor (MBBS / MD / MS)",
         "physiotherapist" to "Physiotherapist (BPT / MPT)",
         "nurse" to "Registered Nurse (GNM / BSc)",
-        "allied_health_professional" to "Allied Health / Occupational Therapist"
+        "occupational_therapist" to "Occupational Therapist (BOT / MOT)",
+        "allied_health_professional" to "Allied Health Professional"
     )
     var selectedCategory by remember { mutableStateOf("modern_medicine_doctor") }
 
@@ -532,7 +533,8 @@ fun ProfessionalRegistrationScreen(
                 leadingIcon = Icons.AutoMirrored.Filled.ArrowForward,
                 enabled = !uiState.isLoading,
                 onClick = {
-                    if (fullName.isBlank() || email.isBlank() || password.isBlank() || registrationNumber.isBlank() || hospital.isBlank()) {
+                    val regRequired = selectedCategory in listOf("modern_medicine_doctor", "physiotherapist", "nurse")
+                    if (fullName.isBlank() || email.isBlank() || password.isBlank() || hospital.isBlank() || (regRequired && registrationNumber.isBlank())) {
                         Toast.makeText(context, "Please complete all mandatory clinical identity fields.", Toast.LENGTH_SHORT).show()
                     } else {
                         pendingAutoLogin = true

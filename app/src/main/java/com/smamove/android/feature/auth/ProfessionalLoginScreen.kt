@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +52,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -350,6 +354,10 @@ fun ProfessionalLoginScreen(
                 delayMillis = 140,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 SmaPrimaryButton(
                     text = if (uiState.isLoading) {
                         "Authenticating..."
@@ -388,7 +396,7 @@ fun ProfessionalLoginScreen(
                                 ).show()
                             }
 
-                            else -> {
+                                else -> {
                                 viewModel.submitLogin(
                                     normalizedEmail,
                                     password,
@@ -398,6 +406,117 @@ fun ProfessionalLoginScreen(
                         }
                     }
                 )
+
+                var showForgotDialog by remember { mutableStateOf(false) }
+                var resetEmail by remember { mutableStateOf("") }
+                var resetToken by remember { mutableStateOf("") }
+                var resetNewPassword by remember { mutableStateOf("") }
+                var resetStep by remember { mutableStateOf(1) }
+                var resetMessage by remember { mutableStateOf<String?>(null) }
+                var resetBusy by remember { mutableStateOf(false) }
+
+                TextButton(
+                    onClick = {
+                        resetEmail = email
+                        resetToken = ""
+                        resetNewPassword = ""
+                        resetStep = 1
+                        resetMessage = null
+                        showForgotDialog = true
+                    },
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text("Forgot Password?")
+                }
+
+                if (showForgotDialog) {
+                    AlertDialog(
+                        onDismissRequest = { if (!resetBusy) showForgotDialog = false },
+                        title = {
+                            Text(
+                                text = if (resetStep == 1) "Reset Password" else "Enter Reset Token",
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (resetStep == 1) {
+                                    OutlinedTextField(
+                                        value = resetEmail,
+                                        onValueChange = { resetEmail = it },
+                                        label = { Text("Registered Email") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                } else {
+                                    OutlinedTextField(
+                                        value = resetToken,
+                                        onValueChange = { resetToken = it },
+                                        label = { Text("Reset Token") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = resetNewPassword,
+                                        onValueChange = { resetNewPassword = it },
+                                        label = { Text("New Password") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                resetMessage?.let { msg ->
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.primary
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                enabled = !resetBusy,
+                                onClick = {
+                                    resetBusy = true
+                                    if (resetStep == 1) {
+                                        viewModel.requestPasswordReset(resetEmail) { ok, msg, devToken ->
+                                            resetBusy = false
+                                            resetMessage = msg
+                                            if (ok) {
+                                                if (!devToken.isNullOrBlank()) {
+                                                    resetToken = devToken
+                                                }
+                                                resetStep = 2
+                                            }
+                                        }
+                                    } else {
+                                        viewModel.resetPassword(resetToken, resetNewPassword) { ok, msg ->
+                                            resetBusy = false
+                                            resetMessage = msg
+                                            if (ok) {
+                                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                showForgotDialog = false
+                                            }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (resetStep == 1) "Send Reset Request" else "Update Password")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                enabled = !resetBusy,
+                                onClick = { showForgotDialog = false }
+                            ) {
+                                Text("Cancel")
+                            }
+                        }
+                    )
+                }
+                }
             }
 
             // Stage 4 (210ms): New Specialist Registration & Verification Notice

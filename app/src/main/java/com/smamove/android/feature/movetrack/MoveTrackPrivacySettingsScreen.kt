@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,11 +57,13 @@ import com.smamove.android.ui.components.SmaStatusChip
 import com.smamove.android.ui.components.SmaTopAppBar
 import com.smamove.android.ui.theme.CalmShapes
 import com.smamove.android.ui.theme.CalmTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoveTrackPrivacySettingsScreen(
     onBack: () -> Unit,
+    onOpenHistory: (() -> Unit)? = null,
     viewModel: MoveTrackViewModel? = null
 ) {
     val context = LocalContext.current
@@ -70,8 +73,13 @@ fun MoveTrackPrivacySettingsScreen(
 
     var record by remember { mutableStateOf(store.getChoices()) }
     var showWithdrawDialog by remember { mutableStateOf(false) }
+    val consentUiState by (viewModel?.consentUiState ?: remember { MutableStateFlow(MoveTrackConsentUiState()) }).collectAsState()
+
+    val isCameraGranted = if (viewModel != null) consentUiState.cameraOptIn else (record?.cameraOptIn == true)
+    val isCaregiverSharingGranted = if (viewModel != null) consentUiState.caregiverSharingOptIn else (record?.caregiverSharingOptIn == true)
 
     LaunchedEffect(Unit) {
+        viewModel?.loadLocalConsent()
         viewModel?.syncConsentsFromBackend()
     }
 
@@ -184,14 +192,14 @@ fun MoveTrackPrivacySettingsScreen(
                                     color = colors.onSurface
                                 )
                                 Text(
-                                    text = if (record?.cameraOptIn == true) "Active: Consent granted" else "Inactive: Not opted in",
+                                    text = if (isCameraGranted) "Active: Consent granted" else "Inactive: Not opted in",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             }
                         }
 
-                        if (record?.cameraOptIn == true) {
+                        if (isCameraGranted) {
                             OutlinedButton(
                                 onClick = {
                                     store.withdrawCameraConsent()
@@ -246,14 +254,14 @@ fun MoveTrackPrivacySettingsScreen(
                                     color = colors.onSurface
                                 )
                                 Text(
-                                    text = if (record?.caregiverSharingOptIn == true) "Configured (Local Demo)" else "Disabled",
+                                    text = if (isCaregiverSharingGranted) "Active: Caregiver summaries enabled" else "Disabled",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant
                                 )
                             }
                         }
 
-                        if (record?.caregiverSharingOptIn == true) {
+                        if (isCaregiverSharingGranted) {
                             OutlinedButton(
                                 onClick = {
                                     store.withdrawCaregiverSharing()
@@ -292,25 +300,25 @@ fun MoveTrackPrivacySettingsScreen(
                 tonalElevation = 1.dp
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = {
-                            Toast.makeText(context, "Local records exported to demo memory cache.", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp),
-                        shape = CalmShapes.Control,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.surfaceVariant,
-                            contentColor = colors.onSurfaceVariant
-                        )
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    if (onOpenHistory != null) {
+                        Button(
+                            onClick = onOpenHistory,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            shape = CalmShapes.Control,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.surfaceVariant,
+                                contentColor = colors.onSurfaceVariant
+                            )
                         ) {
-                            Icon(imageVector = Icons.Default.Download, contentDescription = null, tint = colors.primary)
-                            Text("Export Local Session Data")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.Download, contentDescription = null, tint = colors.primary)
+                                Text("View MoveTrack Session History")
+                            }
                         }
                     }
 
@@ -363,9 +371,10 @@ fun MoveTrackPrivacySettingsScreen(
                 Button(
                     onClick = {
                         store.withdrawAllChoices()
+                        viewModel?.withdrawAllConsents()
                         record = store.getChoices()
                         showWithdrawDialog = false
-                        Toast.makeText(context, "All MoveTrack preferences have been reset.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "All MoveTrack consents withdrawn.", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.heightIn(min = 48.dp),
                     shape = CalmShapes.Control,

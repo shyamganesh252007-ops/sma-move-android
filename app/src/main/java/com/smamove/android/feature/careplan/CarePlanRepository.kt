@@ -6,6 +6,9 @@ import com.smamove.android.core.network.NetworkResult
 import com.smamove.android.core.network.dto.CareTaskData
 import com.smamove.android.core.network.dto.ToggleTaskData
 import com.smamove.android.core.network.dto.ToggleTaskRequest
+import com.smamove.android.core.network.dto.CareTaskActivityItemData
+import com.smamove.android.core.network.dto.RespondRecommendationRequest
+import com.smamove.android.core.network.dto.UpdateTaskStatusRequest
 import com.smamove.android.core.security.TokenStorage
 import com.smamove.android.navigation.SessionExpiryHandler
 import kotlinx.coroutines.CoroutineDispatcher
@@ -298,6 +301,112 @@ class CarePlanRepository(
         editor.apply()
         _syncStatus.value = CarePlanSyncStatus.Synced
     }
+
+    suspend fun getUpcomingTasks(date: String = getTodayDate()): NetworkResult<List<CarePlanTask>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        try {
+            val response = apiService.getCareTasks(date = date)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.upcomingTasks.map { it.toCarePlanTask() })
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load upcoming tasks." })
+            }
+        } catch (t: Throwable) {
+            NetworkResult.Error(t.localizedMessage ?: "Unable to load upcoming tasks.")
+        }
+    }
+
+    suspend fun updateTaskStatus(
+        taskId: Int,
+        status: String,
+        date: String = getTodayDate(),
+        note: String? = null,
+        postponedToDate: String? = null
+    ): NetworkResult<Unit> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        try {
+            val response = apiService.updateCareTaskStatus(
+                UpdateTaskStatusRequest(
+                    taskId = taskId,
+                    status = status,
+                    occurrenceDate = date,
+                    note = note?.takeIf { it.isNotBlank() },
+                    postponedToDate = postponedToDate
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(Unit, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to update task status." })
+            }
+        } catch (t: Throwable) {
+            NetworkResult.Error(t.localizedMessage ?: "Unable to update task status.")
+        }
+    }
+
+    suspend fun getTaskHistory(
+        taskId: Int? = null
+    ): NetworkResult<List<CareTaskActivityItemData>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        try {
+            val response = apiService.getCareTaskHistory(taskId = taskId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.history, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load task history." })
+            }
+        } catch (t: Throwable) {
+            NetworkResult.Error(t.localizedMessage ?: "Unable to load task history.")
+        }
+    }
+
+    suspend fun getRecommendations(): NetworkResult<List<CarePlanTask>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        try {
+            val response = apiService.getCareRecommendations()
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.recommendations.map { it.toCarePlanTask() }, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load care recommendations." })
+            }
+        } catch (t: Throwable) {
+            NetworkResult.Error(t.localizedMessage ?: "Unable to load care recommendations.")
+        }
+    }
+
+    suspend fun respondToRecommendation(
+        taskId: Int,
+        action: String,
+        note: String? = null
+    ): NetworkResult<CarePlanTask?> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        try {
+            val response = apiService.respondToRecommendation(
+                RespondRecommendationRequest(
+                    taskId = taskId,
+                    action = action,
+                    note = note?.takeIf { it.isNotBlank() }
+                )
+            )
+            if (response.success) {
+                NetworkResult.Success(response.data?.recommendation?.toCarePlanTask(), response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to update recommendation." })
+            }
+        } catch (t: Throwable) {
+            NetworkResult.Error(t.localizedMessage ?: "Unable to update recommendation.")
+        }
+    }
 }
 
 fun CareTaskData.toCarePlanTask(): CarePlanTask = CarePlanTask(
@@ -309,5 +418,19 @@ fun CareTaskData.toCarePlanTask(): CarePlanTask = CarePlanTask(
     scheduledTime = scheduledTime ?: "09:00 AM",
     verifiedBy = prescribedBy ?: "Prescribed Regimen",
     steps = steps.map { CarePlanStep(it.stepNumber, it.title ?: "Step ${it.stepNumber}", it.instruction) },
-    isCompleted = isTaskCompleted
+    isCompleted = isTaskCompleted,
+    taskSource = taskSource,
+    recommendationStatus = recommendationStatus,
+    safetyInstructions = safetyInstructions,
+    recommendedByName = recommendedByName,
+    scheduleType = scheduleType,
+    scheduledDate = scheduledDate,
+    recurrenceDays = recurrenceDays,
+    reminderEnabled = reminderEnabled,
+    occurrenceStatus = occurrenceStatus,
+    occurrenceDate = occurrenceDate,
+    assistanceNote = assistanceNote,
+    assistanceProviderNote = assistanceProviderNote,
+    skipReason = skipReason,
+    postponedToDate = postponedToDate
 )

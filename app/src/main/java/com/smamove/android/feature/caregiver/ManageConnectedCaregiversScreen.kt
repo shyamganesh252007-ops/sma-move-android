@@ -716,6 +716,140 @@ fun ManageConnectedCaregiversScreen(
                                             contentColor = colors.onSurfaceVariant
                                         )
                                     }
+                                    if (member.canScheduleCareTasks) {
+                                        SmaStatusChip(
+                                            text = "Schedule Care Tasks",
+                                            icon = Icons.Default.EventRepeat,
+                                            containerColor = colors.primaryContainer,
+                                            contentColor = colors.onPrimaryContainer
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            text = "Allow Scheduling Care Tasks",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface
+                                        )
+                                        Text(
+                                            text = "Lets this caregiver add or update tasks in your Care Plan.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = member.canScheduleCareTasks,
+                                        onCheckedChange = { granted ->
+                                            viewModel.updateCaregiverPermissions(
+                                                relationshipId = member.relationshipId,
+                                                canScheduleCareTasks = granted
+                                            ) { _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Receive Progress & MoveTrack Summaries",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface
+                                        )
+                                        Text(
+                                            text = "Lets this caregiver view completed MoveTrack & daily summary updates.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = member.canReceiveSummaries,
+                                        onCheckedChange = { granted ->
+                                            viewModel.updateCaregiverPermissions(
+                                                relationshipId = member.relationshipId,
+                                                canReceiveSummaries = granted
+                                            ) { _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Assist with Appointments",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface
+                                        )
+                                        Text(
+                                            text = "Lets this caregiver view scheduled appointments & reminders.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = member.canAssistAppointments,
+                                        onCheckedChange = { granted ->
+                                            viewModel.updateCaregiverPermissions(
+                                                relationshipId = member.relationshipId,
+                                                canAssistAppointments = granted
+                                            ) { _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "View Health Observations",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface
+                                        )
+                                        Text(
+                                            text = "Lets this caregiver view non-diagnostic wellbeing observations.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = member.canViewHealthObservations,
+                                        onCheckedChange = { granted ->
+                                            viewModel.updateCaregiverPermissions(
+                                                relationshipId = member.relationshipId,
+                                                canViewHealthObservations = granted
+                                            ) { _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
                                 }
 
                                 HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.3f))
@@ -872,7 +1006,119 @@ fun ManageConnectedCaregiversScreen(
                     icon = Icons.Default.MedicalServices
                 )
 
+                // Patient-controlled Clinical Sharing Consent (DPDP Act 2023)
+                CalmCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CalmShapes.CardSubtle,
+                    containerColor = colors.surface,
+                    borderColor = if (uiState.clinicalSharingGranted) colors.primary else CalmWarning
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Clinical Information Sharing Consent",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = if (uiState.clinicalSharingGranted) {
+                                    "Granted: Approved specialists can view permitted Care Plan and MoveTrack summaries."
+                                } else {
+                                    "Not Granted: Specialists cannot open your Clinical Workspace until you enable this consent."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = uiState.clinicalSharingGranted,
+                            enabled = !uiState.isUpdatingConsent,
+                            onCheckedChange = { granted ->
+                                viewModel.setClinicalSharingConsent(granted)
+                            }
+                        )
+                    }
+                }
+
                 val specialists = uiState.careCircle.connectedProfessionals
+                val pendingSpecialists = uiState.careCircle.pendingProfessionals
+
+                if (pendingSpecialists.isNotEmpty()) {
+                    Text(
+                        text = "Pending Specialist Requests (${pendingSpecialists.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface
+                    )
+                    pendingSpecialists.forEach { pendingProf ->
+                        CalmCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CalmShapes.CardSubtle,
+                            containerColor = colors.surface,
+                            borderColor = CalmWarning
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = pendingProf.professionalName ?: "Healthcare Professional",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.onSurface
+                                        )
+                                        val meta = listOfNotNull(
+                                            pendingProf.specialty?.takeIf { it.isNotBlank() },
+                                            pendingProf.institutionName?.takeIf { it.isNotBlank() }
+                                        ).joinToString(" • ")
+                                        if (meta.isNotBlank()) {
+                                            Text(
+                                                text = meta,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    SmaStatusChip(
+                                        text = "Pending Approval",
+                                        containerColor = CalmWarningContainer,
+                                        contentColor = CalmOnWarningContainer
+                                    )
+                                }
+                                Text(
+                                    text = "Requested Scope: ${pendingProf.clinicalScope.ifBlank { "Clinical Monitoring" }}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                                SmaOutlinedButton(
+                                    text = "Cancel Request",
+                                    onClick = { viewModel.revokeProfessional(pendingProf.professionalUserId) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (specialists.isEmpty()) {
                     CalmCard(
@@ -993,40 +1239,43 @@ fun ManageConnectedCaregiversScreen(
                                 }
 
                                 // Clinical scope permissions (Strict Least Privilege via FlowRow)
+                                val consentActive = uiState.clinicalSharingGranted || prof.clinicalConsentGranted
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     SmaStatusChip(
-                                        text = "MoveTrack Telemetry",
-                                        icon = Icons.Default.Check,
-                                        containerColor = colors.primaryContainer,
-                                        contentColor = colors.onPrimaryContainer
+                                        text = if (consentActive) "Clinical Consent: Granted" else "Clinical Consent: Not Granted",
+                                        icon = if (consentActive) Icons.Default.Check else Icons.Default.Lock,
+                                        containerColor = if (consentActive) colors.primaryContainer else CalmWarningContainer,
+                                        contentColor = if (consentActive) colors.onPrimaryContainer else CalmOnWarningContainer
                                     )
-                                    if (prof.clinicalNotesAccess) {
-                                        SmaStatusChip(
-                                            text = "Clinical Notes: Granted",
-                                            icon = Icons.Default.Check,
-                                            containerColor = colors.primaryContainer,
-                                            contentColor = colors.onPrimaryContainer
-                                        )
-                                    } else {
-                                        SmaStatusChip(
-                                            text = "Clinical Notes: Restricted",
-                                            icon = Icons.Default.Lock,
-                                            containerColor = colors.surfaceVariant,
-                                            contentColor = colors.onSurfaceVariant
-                                        )
-                                    }
-                                    if (prof.carePlanManageAccess) {
-                                        SmaStatusChip(
-                                            text = "Care Plan: Manage",
-                                            icon = Icons.Default.Check,
-                                            containerColor = colors.primaryContainer,
-                                            contentColor = colors.onPrimaryContainer
-                                        )
-                                    }
+                                    val moveTrackAllowed = consentActive && prof.movetrackAccess
+                                    SmaStatusChip(
+                                        text = if (moveTrackAllowed) "MoveTrack Telemetry: Granted" else "MoveTrack Telemetry: Restricted",
+                                        icon = if (moveTrackAllowed) Icons.Default.Check else Icons.Default.Lock,
+                                        containerColor = if (moveTrackAllowed) colors.primaryContainer else colors.surfaceVariant,
+                                        contentColor = if (moveTrackAllowed) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                    )
+                                    val notesAllowed = consentActive && prof.clinicalNotesAccess
+                                    SmaStatusChip(
+                                        text = if (notesAllowed) "Clinical Notes: Granted" else "Clinical Notes: Restricted",
+                                        icon = if (notesAllowed) Icons.Default.Check else Icons.Default.Lock,
+                                        containerColor = if (notesAllowed) colors.primaryContainer else colors.surfaceVariant,
+                                        contentColor = if (notesAllowed) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                    )
+                                    val carePlanManageAllowed = consentActive && prof.carePlanManageAccess
+                                    SmaStatusChip(
+                                        text = when {
+                                            carePlanManageAllowed -> "Care Plan: Manage"
+                                            consentActive -> "Care Plan: Read Only"
+                                            else -> "Care Plan: Restricted"
+                                        },
+                                        icon = if (carePlanManageAllowed) Icons.Default.Check else Icons.Default.Lock,
+                                        containerColor = if (carePlanManageAllowed) colors.primaryContainer else colors.surfaceVariant,
+                                        contentColor = if (carePlanManageAllowed) colors.onPrimaryContainer else colors.onSurfaceVariant
+                                    )
                                 }
 
                                 HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.3f))

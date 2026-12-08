@@ -178,6 +178,82 @@ fun MyProgressScreen(
                     }
                 }
             } else {
+                if (filtered.size < 3) {
+                    SmaInfoCallout(
+                        title = "Limited Observation History",
+                        text = "Only ${filtered.size} entry(ies) recorded in this range. More observations are needed before patterns become clear; missing days are never filled in.",
+                        icon = Icons.Default.Info,
+                        containerColor = CalmSoftMist,
+                        contentColor = CalmDeepOcean
+                    )
+                }
+
+                // Domain-specific genuine observation summaries (no fabricated values)
+                val domainSummaries = remember(filtered) {
+                    listOf(
+                        "Comfort & Pain" to filtered.mapNotNull { it.comfortAndPain.takeIf { v -> v.isNotBlank() } },
+                        "Energy & Fatigue" to filtered.mapNotNull { it.energyAndFatigue.takeIf { v -> v.isNotBlank() } },
+                        "Sleep & Rest" to filtered.mapNotNull { it.sleepAndRest.takeIf { v -> v.isNotBlank() } },
+                        "Movement & Mobility" to filtered.mapNotNull { it.movementAndMobility.takeIf { v -> v.isNotBlank() } },
+                        "Emotional Wellbeing" to filtered.mapNotNull { it.emotionalWellbeing.takeIf { v -> v.isNotBlank() } },
+                        "Breathing Comfort" to filtered.mapNotNull { it.breathingComfort.takeIf { v -> v.isNotBlank() } },
+                        "Eating & Swallowing" to filtered.mapNotNull { it.eatingAndSwallowing.takeIf { v -> v.isNotBlank() } }
+                    ).filter { it.second.isNotEmpty() }
+                }
+
+                if (domainSummaries.isNotEmpty()) {
+                    SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "Recorded Domain Breakdown",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface
+                            )
+                            domainSummaries.forEach { (domain, values) ->
+                                val counts = values.groupingBy { it }.eachCount()
+                                val total = values.size.coerceAtLeast(1)
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "$domain (${values.size} recorded)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.primary
+                                    )
+                                    counts.entries.sortedByDescending { it.value }.forEach { (label, count) ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurface,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            LinearProgressIndicator(
+                                                progress = { count.toFloat() / total.toFloat() },
+                                                modifier = Modifier.width(80.dp),
+                                                color = colors.primary,
+                                                trackColor = colors.surfaceVariant
+                                            )
+                                            Text(
+                                                text = "${count}×",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 SmaGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),

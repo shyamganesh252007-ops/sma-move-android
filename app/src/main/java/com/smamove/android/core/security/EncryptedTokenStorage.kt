@@ -90,20 +90,28 @@ class EncryptedTokenStorage(context: Context) : TokenStorage {
         internal const val SECURE_PREFS_FILE =
             "sma_move_secure_keystore_prefs"
 
+        @Volatile
+        private var cachedPreferences: SharedPreferences? = null
+
         fun createEncryptedPreferences(
             context: Context
         ): SharedPreferences {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
+            cachedPreferences?.let { return it }
+            return synchronized(this) {
+                cachedPreferences?.let { return@synchronized it }
+                val appContext = context.applicationContext
+                val masterKey = MasterKey.Builder(appContext)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
 
-            return EncryptedSharedPreferences.create(
-                context,
-                SECURE_PREFS_FILE,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
+                EncryptedSharedPreferences.create(
+                    appContext,
+                    SECURE_PREFS_FILE,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                ).also { cachedPreferences = it }
+            }
         }
 
         private const val KEY_ACCESS_TOKEN = "auth_access_token"

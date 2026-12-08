@@ -37,7 +37,9 @@ sealed interface MoveTrackSessionUiState {
         val session: MoveTrackSessionData?,
         val durationSeconds: Int,
         val isServerSynced: Boolean,
-        val syncNote: String? = null
+        val syncNote: String? = null,
+        val trackingQualitySummary: String? = null,
+        val consistencyPercentage: Int? = null
     ) : MoveTrackSessionUiState
     data class Error(
         val message: String,
@@ -67,6 +69,18 @@ class MoveTrackViewModel(
 
     private val _activeSessionUuid = MutableStateFlow<String?>(null)
     val activeSessionUuid: StateFlow<String?> = _activeSessionUuid.asStateFlow()
+
+    private val _sessionHistory = MutableStateFlow<List<MoveTrackSessionData>>(emptyList())
+    val sessionHistory: StateFlow<List<MoveTrackSessionData>> = _sessionHistory.asStateFlow()
+
+    private val _isLoadingHistory = MutableStateFlow(false)
+    val isLoadingHistory: StateFlow<Boolean> = _isLoadingHistory.asStateFlow()
+
+    private val _historyError = MutableStateFlow<String?>(null)
+    val historyError: StateFlow<String?> = _historyError.asStateFlow()
+
+    private val _historyDisclaimer = MutableStateFlow<String?>(null)
+    val historyDisclaimer: StateFlow<String?> = _historyDisclaimer.asStateFlow()
 
     private val isCompletingSession = AtomicBoolean(false)
 
@@ -254,6 +268,8 @@ class MoveTrackViewModel(
      */
     fun endTrackingSession(
         durationSeconds: Int,
+        consistencyPercentage: Int? = null,
+        trackingQualitySummary: String? = null,
         onSummaryReady: (durationSeconds: Int, isServerSynced: Boolean) -> Unit
     ) {
         if (isCompletingSession.getAndSet(true)) {
@@ -274,7 +290,9 @@ class MoveTrackViewModel(
                 session = null,
                 durationSeconds = clampedDuration,
                 isServerSynced = false,
-                syncNote = "Session completed locally in offline mode."
+                syncNote = "Session completed locally in offline mode.",
+                trackingQualitySummary = trackingQualitySummary,
+                consistencyPercentage = consistencyPercentage
             )
             onSummaryReady(clampedDuration, false)
             return
@@ -283,7 +301,14 @@ class MoveTrackViewModel(
         viewModelScope.launch {
             _sessionUiState.value = MoveTrackSessionUiState.Completing
 
-            when (val result = repository.completeSession(uuid, clampedDuration)) {
+            when (
+                val result = repository.completeSession(
+                    sessionUuid = uuid,
+                    durationSeconds = clampedDuration,
+                    consistencyPercentage = consistencyPercentage,
+                    trackingQualitySummary = trackingQualitySummary
+                )
+            ) {
                 is NetworkResult.Success -> {
                     _sessionUiState.value = MoveTrackSessionUiState.Completed(
                         session = result.data,
@@ -341,11 +366,61 @@ class MoveTrackViewModel(
     }
 
     /**
+     * Load MoveTrack session history for the authenticated patient.
+     */
+    fun loadSessionHistory(limit: Int = 30) {
+        viewModelScope.launch {
+            _isLoadingHistory.value = true
+            _historyError.value = null
+            when (val result = repository.getSessions(limit = limit)) {
+                is NetworkResult.Success -> {
+                    _sessionHistory.value = result.data?.sessions ?: emptyList()
+                    _historyDisclaimer.value = result.data?.disclaimer
+                    _isLoadingHistory.value = false
+                }
+                is NetworkResult.Error -> {
+                    _historyError.value = result.message
+                    _isLoadingHistory.value = false
+                }
+                is NetworkResult.Loading -> {
+                    _isLoadingHistory.value = true
+                }
+            }
+        }
+    }
+
+    /**
+     * Withdraw all MoveTrack consents locally and synchronize revocations with backend.
+     */
+    fun withdrawAllConsents() {
+        consentStore.withdrawAllChoices()
+        _consentUiState.value = MoveTrackConsentUiState(
+            cameraOptIn = false,
+            caregiverSharingOptIn = false,
+            isSyncing = true,
+            error = null
+        )
+        viewModelScope.launch {
+            repository.updateConsent("camera_tracking", false)
+            val result = repository.updateConsent("caregiver_sharing", false)
+            _consentUiState.value = _consentUiState.value.copy(
+                isSyncing = false,
+                error = (result as? NetworkResult.Error)?.message
+            )
+        }
+    }
+
+    /**
      * Reset active session state.
      */
     fun resetSession() {
         _activeSessionUuid.value = null
         _sessionUiState.value = MoveTrackSessionUiState.Idle
+        _consentUiState.value = MoveTrackConsentUiState()
+        _sessionHistory.value = emptyList()
+        _historyError.value = null
+        _isLoadingHistory.value = false
+        repository.clearCompletedCache()
         isCompletingSession.set(false)
     }
 }

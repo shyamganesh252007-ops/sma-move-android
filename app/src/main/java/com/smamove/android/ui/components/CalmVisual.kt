@@ -168,35 +168,28 @@ fun CalmDecorativeBackdrop(
 fun CalmGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = CalmShapes.Card,
-    emphasis: Float = 0.92f,
-    shadowElevation: Dp = 4.dp,
+    emphasis: Float = 0.96f,
+    shadowElevation: Dp = 2.dp,
     tonalElevation: Dp = 1.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val highContrast = LocalSmaAccessibility.current.highContrast
     val calmColors = CalmTheme.colors
-    val gradientBrush = when {
-        highContrast -> SolidColor(MaterialTheme.colorScheme.surface)
-        calmColors.isDark -> CalmGlassGradientDark
-        else -> CalmGlassGradientLight
-    }
+    val fill = if (highContrast) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = emphasis)
 
     Surface(
         modifier = modifier,
         shape = shape,
-        color = if (highContrast) MaterialTheme.colorScheme.surface else Color.Transparent,
+        color = fill,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = if (highContrast) 2.dp else shadowElevation,
+        shadowElevation = if (highContrast) 1.dp else shadowElevation,
         tonalElevation = tonalElevation,
         border = BorderStroke(
             width = if (highContrast) 2.dp else 1.dp,
             color = if (highContrast) MaterialTheme.colorScheme.outline else calmColors.glassBorder
         )
     ) {
-        Box(
-            modifier = Modifier.background(gradientBrush),
-            content = content
-        )
+        Box(content = content)
     }
 }
 
@@ -229,7 +222,7 @@ fun SmaGlassSurface(
 fun SmaGlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = CalmShapes.CardLarge,
-    shadowElevation: Dp = 4.dp,
+    shadowElevation: Dp = 2.dp,
     containerBrush: Brush? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -237,13 +230,6 @@ fun SmaGlassCard(
     val highContrast = LocalSmaAccessibility.current.highContrast
     val calmColors = CalmTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
-
-    val resolvedBrush = when {
-        highContrast -> SolidColor(MaterialTheme.colorScheme.surface)
-        containerBrush != null -> containerBrush
-        calmColors.isDark -> CalmGlassGradientDark
-        else -> CalmGlassGradientLight
-    }
 
     val interactiveModifier = if (onClick != null) {
         modifier
@@ -264,19 +250,23 @@ fun SmaGlassCard(
     Surface(
         modifier = interactiveModifier,
         shape = shape,
-        color = if (highContrast) MaterialTheme.colorScheme.surface else Color.Transparent,
+        color = if (highContrast || containerBrush == null) MaterialTheme.colorScheme.surface else Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = if (highContrast) 2.dp else shadowElevation,
+        shadowElevation = if (highContrast) 1.dp else shadowElevation,
         tonalElevation = 1.dp,
         border = BorderStroke(
             width = if (highContrast) 2.dp else 1.dp,
             color = if (highContrast) MaterialTheme.colorScheme.outline else calmColors.glassBorder
         )
     ) {
-        Column(
-            modifier = Modifier.background(resolvedBrush),
-            content = content
-        )
+        if (!highContrast && containerBrush != null) {
+            Column(
+                modifier = Modifier.background(containerBrush),
+                content = content
+            )
+        } else {
+            Column(content = content)
+        }
     }
 }
 

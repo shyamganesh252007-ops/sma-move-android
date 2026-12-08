@@ -68,7 +68,11 @@ data class CompleteSessionRequest(
 
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("reps_completed")
-    val repsCompleted: Int? = null
+    val repsCompleted: Int? = null,
+
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("tracking_quality_summary")
+    val trackingQualitySummary: String? = null
 )
 
 /**

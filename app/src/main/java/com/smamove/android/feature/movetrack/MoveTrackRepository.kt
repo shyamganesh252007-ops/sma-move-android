@@ -193,7 +193,8 @@ class MoveTrackRepository(
         sessionUuid: String,
         durationSeconds: Int,
         consistencyPercentage: Int? = null,
-        repsCompleted: Int? = null
+        repsCompleted: Int? = null,
+        trackingQualitySummary: String? = null
     ): NetworkResult<MoveTrackSessionData> = withContext(ioDispatcher) {
         if (sessionUuid.isBlank()) {
             return@withContext NetworkResult.Error("Invalid session UUID.", statusCode = 422)
@@ -218,7 +219,8 @@ class MoveTrackRepository(
                 sessionUuid = sessionUuid,
                 durationSeconds = clampedDuration,
                 consistencyPercentage = consistencyPercentage,
-                repsCompleted = repsCompleted
+                repsCompleted = repsCompleted,
+                trackingQualitySummary = trackingQualitySummary?.take(100)
             )
             val response = apiService.completeMoveTrackSession(request)
             if (response.success && response.data != null) {
@@ -390,6 +392,35 @@ class MoveTrackRepository(
 
     fun clearCompletedCache() {
         completedSessionUuids.clear()
+    }
+
+    /**
+     * Retrieve MoveTrack session history for the authenticated patient (or permitted patientId).
+     */
+    suspend fun getSessions(
+        patientId: Long? = null,
+        limit: Int = 30
+    ): NetworkResult<MoveTrackSessionsListData> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getMoveTrackSessions(
+                patientId = patientId,
+                limit = limit.coerceIn(1, 50)
+            )
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load MoveTrack session history." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
     }
 
     private fun <T> handleHttpException(e: HttpException, requestEpoch: Long): NetworkResult<T> {

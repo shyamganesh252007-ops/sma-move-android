@@ -244,4 +244,11 @@ class AppointmentViewModel(
             it.copy(selectedAppointment = null)
         }
     }
+
+    /**
+     * Clear all in-memory appointment data on logout or session expiry.
+     */
+    fun clearInMemorySession() {
+        _uiState.value = AppointmentUiState()
+    }
 }

@@ -50,30 +50,32 @@ data class OcrExtractionResult(
      */
     fun toStructuredClinicalNotes(): String {
         val sb = StringBuilder()
-        sb.appendLine("=== STRUCTURED OCR EXTRACTION ===")
-        sb.appendLine("Document Type: $documentType")
-        if (!doctorOrClinic.isNullOrBlank()) sb.appendLine("Prescribing Doctor / Clinic: $doctorOrClinic")
-        if (!documentDate.isNullOrBlank()) sb.appendLine("Document Date: $documentDate")
-        if (!patientName.isNullOrBlank()) sb.appendLine("Patient Name on Document: $patientName")
-        
+        sb.appendLine("Document Summary (Reviewed)")
+        sb.appendLine("Type: $documentType")
+        if (!doctorOrClinic.isNullOrBlank()) sb.appendLine("Doctor / Clinic: $doctorOrClinic")
+        if (!documentDate.isNullOrBlank()) sb.appendLine("Date: $documentDate")
+        if (!patientName.isNullOrBlank()) sb.appendLine("Patient: $patientName")
+
         if (medications.isNotEmpty()) {
-            sb.appendLine("\n--- EXTRACTED MEDICATIONS ---")
+            sb.appendLine()
+            sb.appendLine("Medications:")
             medications.forEachIndexed { i, med ->
-                val reviewTag = if (med.needsReview) " [NEEDS REVIEW]" else ""
+                val reviewTag = if (med.needsReview) " (Needs review)" else ""
                 sb.append("${i + 1}. ${med.medicineName}")
-                if (med.dosageText.isNotBlank()) sb.append(" | Dose: ${med.dosageText}")
-                if (med.frequencyText.isNotBlank()) sb.append(" | Freq: ${med.frequencyText}")
-                if (med.durationText.isNotBlank()) sb.append(" | Duration: ${med.durationText}")
-                if (med.instructionsText.isNotBlank()) sb.append(" | Inst: ${med.instructionsText}")
+                if (med.dosageText.isNotBlank()) sb.append(" • ${med.dosageText}")
+                if (med.frequencyText.isNotBlank()) sb.append(" • ${med.frequencyText}")
+                if (med.durationText.isNotBlank()) sb.append(" • ${med.durationText}")
+                if (med.instructionsText.isNotBlank()) sb.append(" • ${med.instructionsText}")
                 sb.appendLine(reviewTag)
             }
         }
 
         if (investigations.isNotEmpty()) {
-            sb.appendLine("\n--- EXTRACTED LABORATORY TESTS ---")
+            sb.appendLine()
+            sb.appendLine("Laboratory Results:")
             investigations.forEachIndexed { i, lab ->
-                val flagTag = if (lab.isFlagged) " [OUT OF RANGE]" else ""
-                val reviewTag = if (lab.needsReview) " [NEEDS REVIEW]" else ""
+                val flagTag = if (lab.isFlagged) " (Out of range)" else ""
+                val reviewTag = if (lab.needsReview) " (Needs review)" else ""
                 sb.append("${i + 1}. ${lab.testName}: ${lab.reportedValue} ${lab.unit}".trim())
                 if (lab.referenceRange.isNotBlank()) sb.append(" (Ref: ${lab.referenceRange})")
                 sb.appendLine("$flagTag$reviewTag")
@@ -81,11 +83,13 @@ data class OcrExtractionResult(
         }
 
         if (medications.isEmpty() && investigations.isEmpty() && rawExtractedText.isNotBlank()) {
-            sb.appendLine("\n--- VERBATIM EXTRACTED TEXT ---")
+            sb.appendLine()
+            sb.appendLine("Extracted Document Text:")
             sb.appendLine(rawExtractedText.trim().take(2000))
         }
 
-        sb.appendLine("\n[Verification Notice: Extracted via on-device OCR. Patient reviewed. Not an automated diagnosis.]")
+        sb.appendLine()
+        sb.append("Note: Extracted on-device and reviewed by patient. Not a medical diagnosis.")
         return sb.toString().trim()
     }
 }

@@ -17,11 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smamove.android.ui.components.CalmGlassSurface
-import com.smamove.android.ui.components.SmaPrimaryButton
-import com.smamove.android.ui.components.SmaSecondaryButton
-import com.smamove.android.ui.components.SmaStatusChip
-import com.smamove.android.ui.components.SmaTopAppBar
+import com.smamove.android.ui.components.*
 import com.smamove.android.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +52,14 @@ fun CareTaskDetailsScreen(
         return
     }
 
+    val taskHistory by viewModel.taskHistory.collectAsState()
+    val isLoadingHistory by viewModel.isLoadingHistory.collectAsState()
+    val historyError by viewModel.historyError.collectAsState()
+
+    LaunchedEffect(task.id) {
+        viewModel.loadTaskHistory(task.id)
+    }
+
     Scaffold(
         containerColor = colors.background,
         topBar = {
@@ -79,20 +83,47 @@ fun CareTaskDetailsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SmaStatusChip(
-                    text = task.category,
-                    icon = Icons.Default.Air,
-                    containerColor = colors.secondaryContainer,
-                    contentColor = colors.onSecondaryContainer
-                )
-
-                if (task.isCompleted) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SmaStatusChip(
-                        text = "Completed Today",
-                        icon = Icons.Default.Check,
-                        containerColor = colors.primaryContainer,
-                        contentColor = colors.onPrimaryContainer
+                        text = task.category,
+                        icon = Icons.Default.Air,
+                        containerColor = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer
                     )
+                    if (task.taskSource == "caregiver") {
+                        SmaStatusChip(
+                            text = "Caregiver Scheduled",
+                            containerColor = CalmSoftMist,
+                            contentColor = CalmDeepOcean
+                        )
+                    }
+                }
+
+                when (task.occurrenceStatus) {
+                    "assistance_provided" -> SmaStatusChip(
+                        text = "Assisted Today",
+                        icon = Icons.Default.Check,
+                        containerColor = CalmSuccessContainer,
+                        contentColor = CalmOnSuccessContainer
+                    )
+                    "needs_assistance" -> SmaStatusChip(
+                        text = "Needs Assistance",
+                        containerColor = CalmWarningContainer,
+                        contentColor = CalmOnWarningContainer
+                    )
+                    "skipped" -> SmaStatusChip(
+                        text = "Skipped",
+                        containerColor = colors.surfaceVariant,
+                        contentColor = colors.onSurfaceVariant
+                    )
+                    else -> if (task.isCompleted) {
+                        SmaStatusChip(
+                            text = "Completed Today",
+                            icon = Icons.Default.Check,
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
+                        )
+                    }
                 }
             }
 
@@ -289,6 +320,111 @@ fun CareTaskDetailsScreen(
                 }
             }
 
+            task.assistanceNote?.takeIf { it.isNotBlank() }?.let { reqNote ->
+                SmaInfoCallout(
+                    title = "Your Assistance Request Note",
+                    text = reqNote,
+                    icon = Icons.Default.SupportAgent,
+                    containerColor = CalmWarningContainer.copy(alpha = 0.55f),
+                    contentColor = CalmOnWarningContainer
+                )
+            }
+
+            task.assistanceProviderNote?.takeIf { it.isNotBlank() }?.let { provNote ->
+                SmaInfoCallout(
+                    title = "Caregiver Assistance Note",
+                    text = provNote,
+                    icon = Icons.Default.VolunteerActivism,
+                    containerColor = colors.primaryContainer.copy(alpha = 0.65f),
+                    contentColor = colors.onPrimaryContainer
+                )
+            }
+
+            // Past Task History
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CalmShapes.CardLarge,
+                colors = CardDefaults.cardColors(containerColor = colors.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Past Task History",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface
+                    )
+                    when {
+                        isLoadingHistory -> {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Loading task history...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                        historyError != null -> {
+                            Text(
+                                text = historyError ?: "Unable to load history.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.error
+                            )
+                            SmaOutlinedButton(
+                                text = "Retry History",
+                                onClick = { viewModel.loadTaskHistory(task.id) }
+                            )
+                        }
+                        taskHistory.isEmpty() -> {
+                            Text(
+                                text = "No recorded activity yet for this task.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        else -> {
+                            taskHistory.take(8).forEach { entry ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.surfaceVariant.copy(alpha = 0.45f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = "${entry.occurrenceDate} • ${entry.statusTo.replace("_", " ").replaceFirstChar { it.uppercase() }}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface
+                                        )
+                                        Text(
+                                            text = "Updated by ${entry.actorRole.replaceFirstChar { it.uppercase() }}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.onSurfaceVariant
+                                        )
+                                        entry.note?.takeIf { it.isNotBlank() }?.let { histNote ->
+                                            Text(
+                                                text = histNote,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Safety & Medical Disclaimer
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -316,6 +452,10 @@ fun CareTaskDetailsScreen(
             }
 
             // Action Buttons
+            var showAssistDialog by remember { mutableStateOf(false) }
+            var showSkipDialog by remember { mutableStateOf(false) }
+            var actionNote by remember { mutableStateOf("") }
+
             if (task.isCompleted) {
                 SmaSecondaryButton(
                     text = "Mark as Not Done",
@@ -330,6 +470,94 @@ fun CareTaskDetailsScreen(
                     onClick = {
                         viewModel.setTaskCompleted(task.id, true)
                         onBack()
+                    }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SmaOutlinedButton(
+                        text = "Request Assistance",
+                        leadingIcon = Icons.Default.SupportAgent,
+                        onClick = {
+                            actionNote = ""
+                            showAssistDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SmaOutlinedButton(
+                        text = "Skip",
+                        onClick = {
+                            actionNote = ""
+                            showSkipDialog = true
+                        },
+                        modifier = Modifier.weight(0.6f)
+                    )
+                }
+            }
+
+            if (showAssistDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAssistDialog = false },
+                    title = { Text("Request Assistance", fontWeight = FontWeight.Bold) },
+                    text = {
+                        OutlinedTextField(
+                            value = actionNote,
+                            onValueChange = { actionNote = it },
+                            label = { Text("Optional Note") },
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 3
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.updateTaskStatus(
+                                    taskId = task.id,
+                                    status = "needs_assistance",
+                                    note = actionNote.trim().ifBlank { null }
+                                ) {
+                                    showAssistDialog = false
+                                    onBack()
+                                }
+                            }
+                        ) { Text("Send Request") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAssistDialog = false }) { Text("Cancel") }
+                    }
+                )
+            }
+
+            if (showSkipDialog) {
+                AlertDialog(
+                    onDismissRequest = { showSkipDialog = false },
+                    title = { Text("Skip Task Today", fontWeight = FontWeight.Bold) },
+                    text = {
+                        OutlinedTextField(
+                            value = actionNote,
+                            onValueChange = { actionNote = it },
+                            label = { Text("Optional Reason") },
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 3
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.updateTaskStatus(
+                                    taskId = task.id,
+                                    status = "skipped",
+                                    note = actionNote.trim().ifBlank { null }
+                                ) {
+                                    showSkipDialog = false
+                                    onBack()
+                                }
+                            }
+                        ) { Text("Skip Task") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showSkipDialog = false }) { Text("Cancel") }
                     }
                 )
             }

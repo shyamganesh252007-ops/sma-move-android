@@ -179,6 +179,69 @@ class ProfessionalRepository(
         }
     }
 
+    suspend fun getAuthorizedPatientClinicalData(
+        patientId: Int
+    ): NetworkResult<com.smamove.android.core.network.dto.PatientClinicalDataResponse> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getAuthorizedPatientClinicalData(patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load patient clinical workspace." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun getPatientRecommendations(
+        patientId: Int
+    ): NetworkResult<List<com.smamove.android.core.network.dto.CareTaskData>> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.getCareRecommendations(patientId = patientId)
+            if (response.success && response.data != null) {
+                NetworkResult.Success(response.data.recommendations, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to load care recommendations." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
+    suspend fun recommendCareTask(
+        request: com.smamove.android.core.network.dto.RecommendCareTaskRequest
+    ): NetworkResult<com.smamove.android.core.network.dto.CareTaskData?> = withContext(ioDispatcher) {
+        if (!tokenStorage.hasValidToken()) {
+            return@withContext NetworkResult.Error("Authentication required.", statusCode = 401)
+        }
+        val requestEpoch = SessionExpiryHandler.currentEpoch()
+        try {
+            val response = apiService.recommendCareTask(request)
+            if (response.success) {
+                NetworkResult.Success(response.data?.recommendation, response.message)
+            } else {
+                NetworkResult.Error(response.message.ifBlank { "Unable to submit care recommendation." })
+            }
+        } catch (e: HttpException) {
+            handleHttpException(e, requestEpoch)
+        } catch (t: Throwable) {
+            ApiErrorParser.parseThrowable(t)
+        }
+    }
+
     private fun <T> handleHttpException(e: HttpException, requestEpoch: Long): NetworkResult<T> {
         if (e.code() == 401) {
             val isStillCurrent = (requestEpoch == SessionExpiryHandler.currentEpoch())

@@ -117,6 +117,8 @@ class HealthViewModel(
         val days = range.days ?: return _observations.value
         val cutoff = System.currentTimeMillis() - (days * 24L * 60L * 60L * 1000L)
         return _observations.value.filter { it.timestamp >= cutoff }
+    }
+
     fun clearInMemorySession() {
         _observations.value = emptyList()
         _uiState.value = HealthUiState.Idle

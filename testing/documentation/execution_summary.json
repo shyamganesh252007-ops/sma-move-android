@@ -1,0 +1,42 @@
+{
+  "Mobile": {
+    "total": 300,
+    "executed": 21,
+    "PASS": 21,
+    "FAIL": 0,
+    "BLOCKED": 279,
+    "NOT EXECUTED": 0
+  },
+  "Website": {
+    "total": 300,
+    "executed": 240,
+    "PASS": 233,
+    "FAIL": 7,
+    "BLOCKED": 60,
+    "NOT EXECUTED": 0
+  },
+  "Security": {
+    "total": 300,
+    "executed": 297,
+    "PASS": 293,
+    "FAIL": 4,
+    "BLOCKED": 3,
+    "NOT EXECUTED": 0
+  },
+  "Performance": {
+    "total": 300,
+    "executed": 276,
+    "PASS": 263,
+    "FAIL": 13,
+    "BLOCKED": 24,
+    "NOT EXECUTED": 0
+  },
+  "TOTAL": {
+    "total": 1200,
+    "executed": 834,
+    "PASS": 810,
+    "FAIL": 24,
+    "BLOCKED": 366,
+    "NOT EXECUTED": 0
+  }
+}

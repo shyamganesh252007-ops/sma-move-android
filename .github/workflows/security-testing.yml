@@ -1,0 +1,29 @@
+name: Security and Vulnerability Testing
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/comprehensive-300-test-validation]
+    paths: ['app/src/main/AndroidManifest.xml', 'testing/security/**']
+  pull_request:
+    branches: [main, sma-move-fresh]
+
+jobs:
+  static-security-and-sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep OWASP Top 10 SAST
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: p/owasp-top-ten
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest openpyxl
+      - name: Verify Android Manifest Security Controls
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: pytest testing/mobile/tests/test_mobile_static_and_unit.py -k "manifest" -v

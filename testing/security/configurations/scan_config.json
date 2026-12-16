@@ -1,0 +1,18 @@
+{
+  "authorized_targets": [
+    "http://localhost/sma-move-backend/api",
+    "http://127.0.0.1:4173"
+  ],
+  "scanners": {
+    "owasp_api_top_10": true,
+    "php_lint": true,
+    "android_manifest_audit": true,
+    "secrets_regex_scan": true,
+    "npm_audit": true
+  },
+  "safety_rules": {
+    "never_scan_external_hosts": true,
+    "never_modify_728_clinical_consent": true,
+    "never_use_real_patient_data": true
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "synthetic_accounts": {
+    "patient": {
+      "user_id": 728,
+      "email": "synth.patient.6c.1796633293@smamove.test",
+      "role": "patient",
+      "clinical_sharing_consent": false,
+      "note": "clinical_sharing is intentionally revoked; never modify or bypass"
+    },
+    "professional": {
+      "user_id": 729,
+      "email": "synth.prof.6c.1796633293@smamove.test",
+      "role": "professional",
+      "verification_status": "verified"
+    },
+    "caregiver": {
+      "user_id": 730,
+      "email": "synth.cg.dec8.1796699184@smamove.test",
+      "role": "caregiver"
+    }
+  },
+  "environment": {
+    "api_base_env": "SMA_MOVE_API_BASE",
+    "default_api_base": "http://localhost/sma-move-backend/api",
+    "web_base_env": "SMA_MOVE_WEB_URL",
+    "default_web_base": "http://127.0.0.1:4173"
+  }
+}

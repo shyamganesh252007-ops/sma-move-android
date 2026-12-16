@@ -1,0 +1,36 @@
+name: Website Automated Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: 'Target SMA-Move Web URL (staging or local)'
+        required: false
+        default: 'http://127.0.0.1:4173'
+  push:
+    branches: [qa/comprehensive-300-test-validation]
+    paths: ['testing/website/**']
+  pull_request:
+    branches: [main, sma-move-fresh]
+    paths: ['testing/website/**']
+
+jobs:
+  selenium-framework-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install selenium pytest requests
+      - name: Validate Selenium framework syntax & discovery
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          python -m py_compile testing/website/config/web_config.py testing/website/tests/test_website_selenium.py
+          pytest testing/website/tests/test_website_selenium.py --collect-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: website-qa-config
+          path: testing/website/
